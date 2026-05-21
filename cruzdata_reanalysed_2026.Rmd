@@ -128,6 +128,7 @@ ysiF_2022_b <- ysiF_2022 %>%
 +   checking for MF sonde outliers
 
 ```{r}
+
 #The values are very few. They were recorded every 30 minutes and so we will just do average
 
 
@@ -203,7 +204,7 @@ labeled22F <- classify_data(refdata = ysiF_2022_b,
 
 out_qc_loess22F %>% 
 mutate(code = as.factor(code)) %>% 
-ggplot(aes(x = chl_rfu_F)) +
+ggplot(aes(x = chl_7)) +
   geom_histogram(bins=5,binwidth = 1, boundary = 0, fill = "steelblue", color = "black") +
 facet_wrap(~ code, scales = "free_y")+
   labs(x = "Chlorophyll (RFU)", y = "Frequency") +
@@ -1856,10 +1857,11 @@ MF_model_data$pred_ext_chl_global <- 10^(MF_model_data$pred_log_global) * bcf_lo
 
 
 # 1. Extract Fixed Effects and Sigma
-coeffs <- fixef(model_mixed_MF)
+
+coeffs <- coef(model_fixed_MF)
 b0 <- coeffs["(Intercept)"]
 b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed_MF)
+sig <- sigma(model_fixed_MF)
 
 
 
@@ -2149,7 +2151,7 @@ ysi_model_data$file_name <- relevel(
 # This treats each cruise as a random sample from a larger population
 library(lme4)
 model_mixed_ysi<- lmer(log_ext_chl ~ log_chl + (1 | file_name), data = ysi_model_data)
-summary(model_ysi_log)
+summary(model_mixed_ysi)
 
 par(mfrow = c(2,2))
 plot(model_mixed_ysi)
@@ -2296,6 +2298,7 @@ for (k in 1:K) {
 # 1. Extract Fixed Effects and Sigma
 
 model <- model_mixed_ysi
+summary(model)
 coeffs <- fixef(model_mixed_ysi)
 b0 <- coeffs["(Intercept)"]
 b1 <- coeffs["log_chl"]
@@ -2324,7 +2327,7 @@ rmse_mm_ysi<- rmse(cv_results$ext_chl, cv_results$pred_ext_mm)
 
 ```
 
-So using the mixed effects model, the prediction is 7ug/l more.
+So using the mixed effects model, the prediction is `r rmse_mm_ysi`ug/l more than the actual extracted chl would have been.
 
 
 
@@ -2363,6 +2366,11 @@ ysi_month_b <- ysi_month %>%
   mutate(year= year(date_time_parsed),
          month = month(date_time_parsed),
          mmyy = format(date_time_parsed, "%m-%y")) 
+
+
+
+ysi_month_b_NA <- ysi_month_b %>% 
+  filter(is.na(date_time_parsed))
   
 
 ```
@@ -2392,9 +2400,6 @@ MF_month <- ysi_month_b %>%
   filter(location %in% "MFANGANO") %>% 
   rename(chl_rfu = chl_7,
          bga_rfu = bga_pc_9)
-
-
-#predict data
 
 
 #transform data
@@ -2439,7 +2444,7 @@ monthly_ysi_data <-  ysi_month_c %>%
          bga_rfu = bga_pc_9)
 
 
-#predict data
+
 
 
 #transform data
@@ -2465,7 +2470,7 @@ monthly_ysi_data <- monthly_ysi_data %>%
   )
 
 
-write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
+#write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
 
 
 
@@ -2474,23 +2479,38 @@ write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
 
 
 
++ Apply mixed model to the cruise ysi data
+
+```{r}
 
 
 
+#transform data
+
+ysi_field_data$log_chl = log10(ysi_field_data$chl_ysi)
 
 
+model <- model_mixed_ysi
+coeffs <- fixef(model_mixed_ysi)
+b0 <- coeffs["(Intercept)"]
+b1 <- coeffs["log_chl"]
+sig <- sigma(model_mixed_ysi)
 
 
+# 2. Calculate Bias Correction Factor (BCF)
+bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
+
+# 3. Predict for your dataset
+cruise_ysi_data <- ysi_field_data %>%
+  mutate(
+    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
+    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform and add correction term
+  )
+
+write_csv(cruise_ysi_data, file = "cruise_ysi_data.csv")
 
 
-
-
-
-
-
-
-
-
+```
 
 
 
@@ -2594,6 +2614,7 @@ c327jun_2023_clean <- c327jun_2023 %>%
 
 
 ```
+
 
 + 28 June 2023 data
 ```{r}
@@ -4084,15 +4105,6 @@ c3_model_data <- c3_calib_data_clean %>%
 ```
 
 
-
-
-
-
-
-
-
-
-
 + Check model without June data
 ```{r}
 #model no June
@@ -4164,6 +4176,7 @@ For every 1% increase in c3_chl, ext_chl increases by b1*% (where by is your slo
 
 
 + Extract model coefficients  per cruise
+
 ```{r}
 
 model_ancova <- model_test
@@ -4444,6 +4457,7 @@ c3 model with env: Does the slope of chl → ext_chl change with environment?
 Is my sonde calibration stable across environmental gradients?
 
 + check visuals with env
+
 ```{r}
 
 
@@ -4451,13 +4465,13 @@ Is my sonde calibration stable across environmental gradients?
 
 ggplot(c3_model_data, aes(temp, log10(ext_chl))) + geom_point()
 ggplot(c3_model_data, aes(pc, log10(ext_chl))) + geom_point()
-ggplot(c3_model_data, aes(sd, log10(ext_chl))) + geom_point()
+#ggplot(c3_model_data, aes(sd, log10(ext_chl))) + geom_point()
 
 
 #sd relationship _Yes, log trasnform for sd and pc. No need for temp
-ggplot(c3_model_data, aes(sd, log10(ext_chl))) +
-  geom_point() +
-  geom_smooth(method = "loess", se = FALSE, color = "red")
+#ggplot(c3_model_data, aes(sd, log10(ext_chl))) +
+  #geom_point() +
+  #geom_smooth(method = "loess", se = FALSE, color = "red")
 
 
 
@@ -4474,6 +4488,7 @@ ggplot(aes(log_chl, log_ext_chl)) +
 + models with interaction
 
 ```{r}
+
 #Fit FULL interaction model (Main effects: chl, pc, temp and sd).. plus interaction chl*pc, chl*sd, chl*temp) * cruise
 
 
@@ -4482,7 +4497,7 @@ ggplot(aes(log_chl, log_ext_chl)) +
 # This formula includes 3-way interactions between Chlorophyll, 
 # environmental factors, and the Cruise ID.
 model_int <- lm(
-  log_ext_chl ~ log_chl_c * (log_sd_c + log_pc_c + temp_c) * source_file_clean,
+  log_ext_chl ~ log_chl_c * (log_pc_c + temp_c) * source_file_clean,
   data = c3_model_data
 )
 
@@ -4496,10 +4511,12 @@ summary(model_int)
 # With this many interactions, expect high GVIF values.
 library(car)
 vif(model_int, type = "predictor")
+
 ```
 
 compare models: ANCOVA Simpler vs Interaction model
 ```{r}
+
 # 4. Compare to your previous ANCOVA model
 
 
@@ -4508,7 +4525,6 @@ compare models: ANCOVA Simpler vs Interaction model
 df_clean_subset <- c3_model_data %>%
   filter(!is.na(log_ext_chl), 
          !is.na(log_chl_c), 
-         !is.na(log_sd_c), 
          !is.na(log_pc_c), 
          !is.na(temp_c), 
          !is.na(source_file_clean))
@@ -4517,7 +4533,7 @@ df_clean_subset <- c3_model_data %>%
 model_ancova_subset <- lm(log_ext_chl ~ log_chl_c * source_file_clean, 
                           data = df_clean_subset)
 
-model_int_subset <- lm(log_ext_chl ~ log_chl_c * (log_sd_c + log_pc_c + temp_c) * source_file_clean, 
+model_int_subset <- lm(log_ext_chl ~ log_chl_c * (log_pc_c + temp_c) * source_file_clean, 
                        data = df_clean_subset)
 
 # 3. Now run the comparison
@@ -4760,6 +4776,8 @@ c3_model_data <- c3_model_data %>%
     log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
     pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
   )
+
+
 
 
 ```
@@ -5372,7 +5390,7 @@ out_qc_loessdgc3 %>%
 ```
 
 
-clean monthly distribtution plots for clean data
+clean monthly distribution plots for clean data
 
 ```{r}
 
@@ -5684,6 +5702,41 @@ ggplot(plot_data, aes(x = code, y = chl_value, color = type, group = type)) +
 ggsave(file="plots/c3/expts24_plot.png", width = 16, height = 10, dpi = 300)
 
  
+
+
+```
+
+
++ Apply model to cruise data
+
+```{r}
+
+
+#log transform chl
+
+c3_calib_data$log_chl <- log10(c3_calib_data$chl)
+
+
+# 1. Extract Fixed Effects and Sigma
+coeffs <- fixef(model_mixed)
+b0 <- coeffs["(Intercept)"]
+b1 <- coeffs["log_chl"]
+sig <- sigma(model_mixed)
+
+# 2. Calculate Bias Correction Factor (BCF)
+bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
+
+# 3. Predict for your dataset
+c3_calib_data <- c3_calib_data %>%
+  mutate(
+    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
+    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
+  )
+
+
+write_csv(c3_calib_data, file = "Corrected_cruise_c3_chlorophyll.csv")
+
+
 
 
 ```
