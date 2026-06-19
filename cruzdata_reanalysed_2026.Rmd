@@ -264,6 +264,80 @@ ysi_2022DG_b <- ysi_2022DG %>%
   filter(!is.na(code))
 
 
+
+
+
+#The values are very few. They were recorded every 30 minutes and so we will just do average
+
+
+ysi_22G_outlier_detect <- multidetect(data = ysi_2022DG_b, 
+                                var = "chl_rfu_DG", 
+                                var_col = "code",
+                                multiple = TRUE,
+                                methods = c("adjbox", "iqr", "hampel","jknife",
+                                            "seqfences", "mixediqr",
+                                            "distboxplot", "semiqr",
+                                            "zscore", "logboxplot", "medianrule"),
+                       silence_true_errors = TRUE, 
+                       missingness = 0.1,
+                       sdm = FALSE,
+                       na.inform = TRUE)
+  
+  
+
+#Visualize the number of outliers detected by each method
+
+ggoutliers(ysi_22G_outlier_detect, select = unique(ysi_2022DG_b$code),
+           color = "lightblue",
+           ncol = 5,
+           nrow = 1)
+
+
+
+ggsave(file = "plots/2022_plots/2022MF_outlier_per_site23.png", width = 10, height = 5, dpi = 300)
+
+
+#Obtaining quality controlled dataset using loess method or data labeling
+
+
+out_qc_loess22DG <- extract_clean_data(refdata = ysi_2022DG_b, 
+            outliers = ysi_22G_outlier_detect, loess = TRUE,
+            var_col = "code",
+            threshold = 0.7)  #set threshold to 0.8 to remove the very strong outliers only
+
+#clean dataset
+nrow(out_qc_loess22DG)
+
+#reference data
+nrow(ysi_2022DG_b)
+
+out_qc_labeled22DG <- classify_data(refdata = ysi_2022DG_b, 
+                                 var_col = "code", 
+                                outliers = ysi_22G_outlier_detect)
+
+#Visualize labelled quality controlled dataset
+
+ggenvironmentalspace(out_qc_labeled22DG, 
+                     type = '1D',
+                     ggxangle = 45, 
+                     scalecolor = 'viridis',
+                     xhjust = 1,
+                     legend_position = 'blank',
+                     ylab = "Number of records",
+                     xlab = "Outlier labels",
+                     ncol = 5,
+                     nrow = 1)
+
+ggsave(filename = "plots/2022_plots/labelled_outlier_chart_DG.png", width = 8, height = 5, dpi = 300)
+
+
+#labelled outlier or not 
+labeled22DG <- classify_data(refdata = ysi_2022DG_b, 
+                           var_col = "code",
+                           outliers = ysi_22G_outlier_detect)
+
+
+
 #for outliers, same situation as MF sonde, so we will just do the average
 
 ysi_2022DG_c <- ysi_2022DG_b %>% 
@@ -283,7 +357,7 @@ group_by(code) %>%
 
 
 
-+  Other few site comparisons_Both MF and DG sonde sensors
++  Other few site comparisons_Both MF and DG chl sonde sensors
 
 
 ```{r}
@@ -333,6 +407,8 @@ group_by(code) %>%
 ####bind DG and MF sonde cruise
 
 cruise_sondes_2022 <- bind_rows(ysi_2022DG_c, ysiF_2022_c, DGcomp_2022, MFcomp_2022) 
+
+
 
 
 
@@ -493,7 +569,6 @@ ysicrjul_23_outlier_detect <- multidetect(data = ysi2023,
                        na.inform = TRUE)
   
   
-
 #Visualize the number of outliers detected by each method
 
 ggoutliers(ysicrjul_23_outlier_detect, select = unique(ysi2023$code),
@@ -519,7 +594,7 @@ ggsave(file = "plots/2023_plots/2023_outliersoutlier_per_site23.png", width = 10
 out_qc_loess23 <- extract_clean_data(refdata = ysi2023, 
             outliers = ysicrjul_23_outlier_detect, loess = TRUE,
             var_col = "code",
-            threshold = 0.7)  #set threshold to 0.8 to remove the very strong outliers only
+            threshold = 0.7)  #set threshold to 0.8 to remove the very strong outliers
 
 #clean dataset
 nrow(out_qc_loess23)
@@ -580,7 +655,7 @@ ggsave(file="plots/2023_plots/ysi2023_loessfilter_sites_freq_distribution.png", 
 
 ```{r}
 
-final23_df <- out_qc_labeled23 %>%
+final23_df <- out_qc_loess23 %>%
   group_by(code) %>%
   slice_max(order_by = chl_rfu, n = 3) %>%
   summarise(
@@ -844,7 +919,7 @@ ggsave(file="plots/2024_plots/ysi2024_loessfilter_Sites_freq_distribution.png", 
 ```{r}
 
 
-final24_df <- out_qc_labeled24 %>%
+final24_df <- out_qc_loess24 %>%
   group_by(code, year) %>%
   slice_max(order_by = chl_rfu, n = 3) %>%
   summarise(
@@ -996,7 +1071,76 @@ ysi_field_data <- bind_rows(cr_jul23_merge_subset, cr_jul24_merge_subset, ysidat
 
 
 
+
+
 ```
+
+
++ Only ysi cruise data
+
+
+```{r}
+
+
+
+labeled22DG_b <- labeled22DG %>% 
+  rename(chl_ysi = chl_rfu_DG,
+         bga_ysi = bga_rfu_DG)
+
+
+
+labeled22F_b <- labeled22F %>% 
+  rename(chl_ysi = chl_7,
+         bga_ysi = bga_pc_9)
+
+  
+
+ysi_cr_labeled22 <- bind_rows(labeled22DG_b, labeled22F_b) %>% 
+  mutate(
+    date_time = as.character(date_time),
+    date_time_parsed = parse_date_time(
+      date_time,
+      orders = c(
+  "Ymd HMS",
+  "Ymd HM",
+  "dmy HMS",
+  "dmy HM",
+  "dmY HMS",
+  "mdy HMS",
+  "mdy HM"
+)))
+
+
+#labeled23
+#labeled24 (BG13 and CHL18 ARE BAD SENSOR DATA)
+
+ysi_cr_labeled_2324 <- bind_rows(labeled23, labeled24) %>% 
+    rename(chl_ysi = chl_rfu,
+         bga_ysi = bga_rfu) %>% 
+
+  mutate(
+    date_time = as.character(date_time),
+    date_time_parsed = parse_date_time(
+      date_time,
+      orders = c(
+  "Ymd HMS",
+  "Ymd HM",
+  "dmy HMS",
+  "dmy HM",
+  "dmY HMS",
+  "mdy HMS",
+  "mdy HM"
+))) 
+  
+
+cruz_ysi_nonaveraged <- bind_rows(ysi_cr_labeled22, ysi_cr_labeled_2324)
+
+
+
+```
+
+
+
 
 
 # Experiments data
@@ -2470,7 +2614,7 @@ monthly_ysi_data <- monthly_ysi_data %>%
   )
 
 
-#write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
+write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
 
 
 
@@ -2479,7 +2623,7 @@ monthly_ysi_data <- monthly_ysi_data %>%
 
 
 
-+ Apply mixed model to the cruise ysi data
++ Apply mixed model to the cruise ysi data_Non averaged clean data
 
 ```{r}
 
@@ -2487,7 +2631,7 @@ monthly_ysi_data <- monthly_ysi_data %>%
 
 #transform data
 
-ysi_field_data$log_chl = log10(ysi_field_data$chl_ysi)
+cruz_ysi_nonaveraged$log_chl = log10(cruz_ysi_nonaveraged$chl_ysi)
 
 
 model <- model_mixed_ysi
@@ -2501,13 +2645,13 @@ sig <- sigma(model_mixed_ysi)
 bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
 
 # 3. Predict for your dataset
-cruise_ysi_data <- ysi_field_data %>%
+cruise_ysi_data <- cruz_ysi_nonaveraged  %>%
   mutate(
     log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
     pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform and add correction term
   )
 
-write_csv(cruise_ysi_data, file = "cruise_ysi_data.csv")
+#write_csv(cruise_ysi_data, file = "cruise_ysi_data.csv")
 
 
 ```
@@ -2737,7 +2881,7 @@ ggsave(file = "plots/c3/2023_plots/outliers_per_site.png", width = 10, height = 
 out_qc_loess23 <- extract_clean_data(refdata = c3_2023_clean, 
             outliers = c3_23_outlier_detect, loess = TRUE,
             var_col = "code_clean"
-            )  #set threshold to 0.8 to remove the very strong outliers only
+            )  
 
 #clean dataset
 nrow(out_qc_loess23)
@@ -2748,6 +2892,8 @@ nrow(c3_2023_clean)
 out_qc_labeled23 <- classify_data(refdata = c3_2023_clean, 
                                   var_col = "code_clean",
                                 outliers = c3_23_outlier_detect)
+
+
 
 
 #Visualize labelled quality controlled dataset
@@ -2824,10 +2970,6 @@ final_crjun_2023_df <- out_qc_loess23 %>%
 
 
 ```
-
-
-
-
 
 
 
@@ -2966,6 +3108,10 @@ nrow(c3_jul2024_clean)
 out_qc_labeled24 <- classify_data(refdata = c3_jul2024_clean, 
                                   var_col = "code",
                                 outliers = c3_j24_outlier_detect)
+
+labeled24 <- classify_data(refdata = c3_jul2024_clean, 
+                         var_col = "code",
+                         outliers = c3_j24_outlier_detect)
 
 
 #Visualize labelled quality controlled dataset
@@ -3175,8 +3321,7 @@ ggsave(file = "plots/c3/2024_plots/outliersNOV_per_site.png", width = 10, height
 out_qc_loessN24 <- extract_clean_data(refdata = c3_nov2024_clean, 
             outliers = c3_n24_outlier_detect, loess = TRUE,
             var_col = "code"
-            )  #set threshold to 0.8 to remove the very strong outliers only
-
+            )  
 #clean dataset
 nrow(out_qc_loessN24)
 
@@ -3682,6 +3827,17 @@ c3_cruises_data <- bind_rows(final_crjun_2023_df, final_crjul_2024_df, final_crn
          code_clean = str_remove(code_clean, "^.*_")) # Removes prefixes if they exist
 
 
+
+#Join the dataset with unaveraged metrics
+
+c3_cruises_data_nonaveraged <- bind_rows (labeled23, labeled24, labeledN24, labeledAPR25, labeledJUN25)
+
+
+
+
+
+
+
 ```
 
 
@@ -3729,7 +3885,7 @@ arrange(code_clean)
 ```{r}
 
 
-c3_calib_data <- full_join(c3_extchl_files, c3_cruises_data, by = c("code_clean", "source_file")) %>% 
+c3_calib_data <- full_join(c3_extchl_files, c3_cruises_data, by = c("code_clean", "source_file"))%>% 
   mutate(
     source_file_clean = ifelse(
       source_file %in% c("c3_CR_27_June_2023", "Turner_C3_28_June2023_cruise"),
@@ -4234,7 +4390,7 @@ print(results)
 
 #reorder cruises by month and year
 
-#Use the ORIGINAL values as they appear in your data right now
+#Use the ORIGINAL values as they appear in the data right now
 
 
 original_values <- c(
@@ -4475,13 +4631,7 @@ ggplot(c3_model_data, aes(pc, log10(ext_chl))) + geom_point()
 
 
 
-#Plot slopes by environment....... sd seems to show some interaction coz the slope at high sd changes
-c3_model_data %>% 
-  filter(!is.na(sd)) %>% 
-ggplot(aes(log_chl, log_ext_chl)) +
-  geom_point() +
-  geom_smooth(method = "lm") +
-  facet_wrap(~ cut(log10(sd), 3))
+
 
 ```
 
@@ -4515,6 +4665,7 @@ vif(model_int, type = "predictor")
 ```
 
 compare models: ANCOVA Simpler vs Interaction model
+
 ```{r}
 
 # 4. Compare to your previous ANCOVA model
@@ -4544,8 +4695,8 @@ AIC(model_ancova_subset, model_int_subset)
 
 
 # # This calculates the total 'impact' (Sum of Squares) for each factor
-influence_test <- Anova(model_int_subset, type = "II")
-print(influence_test)
+#influence_test <- anova(model_int_subset, type = "II")
+#print(influence_test)
 
 
 
@@ -4729,9 +4880,20 @@ Mixed effects model?
 
 ```{r}
 
+
+original_values <- c(
+  "cruise-c3data-2023", 
+  "c3_CR_24JUL2024", 
+  "c3_CR_NOV2024", 
+  "c3_CR_APR2025", 
+  "c3_CR_JUN2025"
+)
+
+
+
 c3_model_data$source_file_clean <- relevel(
   factor(c3_model_data$source_file_clean), 
-  ref = "c3_CR_NOV2024" 
+    ref = "November 2024" 
 )
 
 
@@ -4976,55 +5138,96 @@ print(rmse_table_zoom)
 
 # Model validation (Mixed effects model)
 
-+   Test/Train 
++   Test/Train: 5-fold-cross-validation
 
 ```{r}
 
-#library(boot)
-
-#cv.glm(c3_calib_data_clean, model_log, K = 10)$delta
-
 
 library(dplyr)
+library(lme4)
 
 set.seed(123)
 
-K <- 10
-folds <- sample(rep(1:K, length.out = nrow(c3_model_data)))
+#create the stratified folds, with every cruise contributing observaions to the folds
+
+K <- 5
+
+c3_model_data <- c3_model_data %>%
+  group_by(source_file_clean) %>%
+  mutate(
+    fold = sample(rep(1:K, length.out = n()))
+  ) %>%
+  ungroup()
+
+
+#cross-validation loop
 
 cv_results <- data.frame()
 
 for (k in 1:K) {
-  
-  train <- c3_model_data[folds != k, ]
-  test  <- c3_model_data[folds == k, ]
-  
-# 1. Extract Fixed Effects and Sigma
 
-model <- model_mixed
-coeffs <- fixef(model_mixed)
-b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed)
+  train <- filter(c3_model_data, fold != k)
+  test  <- filter(c3_model_data, fold == k)
 
-
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
-
-# 3. Predict for your dataset
-test <- test %>%
-  mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
+  model_k <- lmer(
+    log_ext_chl ~ log_chl + (1 | source_file_clean),
+    data = train
   )
 
-  
-  # Store results
-  cv_results <- rbind(cv_results, test)
+  # Bias correction factor
+  bcf <- exp((sigma(model_k)^2 / 2) * (log(10)^2))
+
+  # Predict
+  test$pred_log <- predict(model_k, newdata = test)
+
+  # Back-transform
+  test$pred_ext_mm <- (10^test$pred_log) * bcf
+
+  cv_results <- bind_rows(cv_results, test)
 }
 
-# Final RMSE: the square root of the average of squared differences between observed and predicted values
-rmse_mm_2 <- rmse(cv_results$ext_chl, cv_results$pred_ext_mm)
+
+#check performance
+
+cv_results %>%
+  summarise(
+    n = n(),
+    RMSE = sqrt(mean((ext_chl - pred_ext_mm)^2)),
+    MAE = mean(abs(ext_chl - pred_ext_mm)),
+    R2 = cor(ext_chl, pred_ext_mm)^2
+  )
+
+rmse_mm_2 = sqrt(mean((cv_results$ext_chl - cv_results$pred_ext_mm)^2, na.rm = TRUE))
+
+#RMSE: the square root of the average of squared differences between observed and predicted values
+#For cross-validation, R2 is the predictive R² (or the squared correlation between observed and predicted values)
+
+
+
+
+
+#Diagnostic plot
+
+ggplot(cv_results,
+       aes(ext_chl, pred_ext_mm,
+           colour = source_file_clean)) +
+
+  geom_point(size = 2) +
+
+  geom_abline(
+    slope = 1,
+    intercept = 0,
+    linetype = 2
+  ) +
+
+  labs(
+    x = "Observed chlorophyll (µg/L)",
+    y = "Cross-validated predicted chlorophyll (µg/L)"
+  ) +
+
+  theme_bw()
+
+
 
 
 
@@ -5065,81 +5268,14 @@ cv_results %>%
 At low chl (less than median chl), `r median_chl`, the RMSE is lower while at higher chl, the RMSE increases to 115.
 
 
-Leave one cruise out cross validation (LOOCV)_____try this again
-
-```{r}
-
-library(caret)
-
-
-#New try
-
-library(dplyr)
-library(Metrics)
-
-# 1. Clean data 
-
-# 2. Get unique cruises
-cruises <- unique(c3_calib_data_clean$source_file)
-
-# 3. Initialize results storage
-cv_cruise_results <- data.frame()
-
-# 4. LOOCV loop (leave one cruise out)
-for (c in cruises) {
-  
-  train <- c3_calib_data_clean %>% filter(cruises != c)
-  test  <- c3_calib_data_clean %>% filter(cruises == c)
-  
-  # Skip if not enough data
-  if (nrow(train) < 5 | nrow(test) < 2) next
-  
-  # Fit model (log-log)
-  model <- lm(log10(ext_chl) ~ log10(chl), data = train)
-  
-  # Predict on left-out cruise
-  test$pred_log <- predict(model, newdata = test)
-  
-  # Bias correction
-  sigma2 <- summary(model)$sigma^2
-  
-  test$pred_ext_chl_2 <- exp((test$pred_log) + (sigma2 / 2))
-  
-  # Store cruise label
-  test$fold <- c
-  
-  # Combine results
-  cv_cruise_results <- bind_rows(cv_cruise_results, test)
-}
-
-
-#Overall performance
-rmse(cv_cruise_results$ext_chl, cv_cruise_results$pred_ext_chl_2)
-
-#Performance by cruise
-cv_cruise_results %>%
-  group_by(fold) %>%
-  summarise(
-    RMSE = rmse(ext_chl, pred_ext_chl_2),
-    MAE  = mae(ext_chl, pred_ext_chl_2),
-    n    = n()
-  )
-
-
-
-
-```
-
-
-
 
 + Apply to long term c3 data series
-
 
 
 #   Loading longterm data series for model testing and calibration
 
 +   c3 data
+
 ```{r}
 
 file_paths.csv <- dir("c3_Dunga_time_series", pattern = "*.csv", full.names = TRUE)
@@ -5712,9 +5848,12 @@ ggsave(file="plots/c3/expts24_plot.png", width = 16, height = 10, dpi = 300)
 ```{r}
 
 
+#Get the non-averaged data joined first = c3_cruises_data_nonaveraged
+
+
 #log transform chl
 
-c3_calib_data$log_chl <- log10(c3_calib_data$chl)
+c3_cruises_data_nonaveraged$log_chl <- log10(c3_cruises_data_nonaveraged$chl)
 
 
 # 1. Extract Fixed Effects and Sigma
@@ -5727,15 +5866,71 @@ sig <- sigma(model_mixed)
 bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
 
 # 3. Predict for your dataset
-c3_calib_data <- c3_calib_data %>%
+c3_cruises_data_nonaveraged <- c3_cruises_data_nonaveraged %>%
   mutate(
     log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
     pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
   )
 
 
-write_csv(c3_calib_data, file = "Corrected_cruise_c3_chlorophyll.csv")
+#write_csv(c3_cruises_data_nonaveraged, file = "Corrected_cruise_c3_chlorophyll.csv")
 
+
+
+
+
+```
+
+Plot raw vs predicted
+
+```{r}
+
+
+data_long <- c3_cruises_data_nonaveraged %>%
+  mutate(
+    month = as.numeric(month),
+    year  = as.factor(year)
+  ) %>%
+  group_by(year, month) %>% 
+  summarise(
+  avg_pred = mean(pred_ext_mm),
+  avg_obs = mean(chl)
+) %>%
+  pivot_longer(
+    cols = c(avg_pred, avg_obs),
+    names_to = "type",
+    values_to = "chl"
+  ) %>%
+  mutate(
+    type = dplyr::recode(type,
+                  avg_pred = "Predicted",
+                  avg_obs  = "c3 chl"),
+    month = factor(month, levels = 1:12, labels = month.abb)
+  )
+
+
+
+# Plotting Raw vs Predicted by Year
+
+ggplot(data_long, aes(x = month, y = chl, color = type, group = type)) +
+  geom_line(linewidth = 1.5) +
+  geom_point(size = 3) +
+  facet_wrap(~ month, scales = "free_y") +
+  scale_color_manual(values = c("C3_chlorophyll_RFU" = "black", "Predicted_chl_ug/l" = "red")) +
+  labs(
+    x = "Month",
+    y = "Chlorophyll",
+    color = ""
+  ) +
+  theme_bw(base_size = 18) +
+  theme(
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_line(colour = "gray90", linetype = "dotted"),
+    legend.position = "top",
+    strip.text = element_text(size = 16, face = "bold")
+  )
+
+ggsave(file="plots/c3/DG_plots/av_predictedvsobs_chl.png", width = 16, height = 10, dpi = 300)
 
 
 
