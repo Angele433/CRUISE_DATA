@@ -36,11 +36,6 @@ library(mgcv) #For GAM models
 
 ```
 
-
-
-
-
-
 #import all cruise ysi files
 
 + Function to import ysi files
@@ -221,20 +216,38 @@ ggsave(file="plots/2022_plots/ysi22_loessfilter_MF_freq_distribution.png", width
 
 #No strong outlier so we will just average the values
 
-ysiF_2022_c <- ysiF_2022_b %>% 
-  rename(chl_rfu_F = chl_7,
-         bga_rfu_F = bga_pc_9) %>% 
-  
-  filter(!is.na(code)) %>% 
-  group_by(code) %>% 
+ysiF_2022_c <- ysiF_2022_b %>%
+  rename(
+    chl_rfu_F = chl_7,
+    bga_rfu_F = bga_pc_9
+  ) %>%
+  filter(!is.na(code)) %>%
+  group_by(code) %>%
   summarise(
-    chl_ysi = mean(chl_rfu_F, na.rm = TRUE),   
+    # Mean values
+    chl_ysi = mean(chl_rfu_F, na.rm = TRUE),
     bga_ysi = mean(bga_rfu_F, na.rm = TRUE),
     temp_ysi = mean(temp, na.rm = TRUE),
-    sp_cond_ysi = mean(sp_cond, na.rm = TRUE)
-  ) %>% 
-  ungroup() %>% 
-  mutate(sample_type = "cruise-2022_MFysi")
+    sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
+
+    # Median values
+    chl_ysi_median = median(chl_rfu_F, na.rm = TRUE),
+    bga_ysi_median = median(bga_rfu_F, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+
+      # Retain sampling information
+    date_time = first(date_time),
+    file_name = first(file_name),
+
+    .groups = "drop"
+  ) %>%
+  mutate(
+    sample_type = "cruise-2022_MFysi"
+  )
+
+
+
 
 ```
 
@@ -340,17 +353,32 @@ labeled22DG <- classify_data(refdata = ysi_2022DG_b,
 
 #for outliers, same situation as MF sonde, so we will just do the average
 
-ysi_2022DG_c <- ysi_2022DG_b %>% 
-  filter(!is.na(code)) %>% 
-group_by(code) %>% 
+ysi_2022DG_c <- ysi_2022DG_b %>%
+  filter(!is.na(code)) %>%
+  group_by(code) %>%
   summarise(
+    # Mean values
     chl_ysi = mean(chl_rfu_DG, na.rm = TRUE),
-    bga_ysi = mean(bga_rfu_DG, na.rm= TRUE),
-    temp_ysi = mean(temp, na.rm=TRUE),
-    sp_cond_ysi = mean(sp_cond, na.rm = TRUE)
-    ) %>% 
-  ungroup() %>% 
-  mutate(sample_type = "cruise-2022_DGysi")
+    bga_ysi = mean(bga_rfu_DG, na.rm = TRUE),
+    temp_ysi = mean(temp, na.rm = TRUE),
+    sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
+
+    # Median values
+    chl_ysi_median = median(chl_rfu_DG, na.rm = TRUE),
+    bga_ysi_median = median(bga_rfu_DG, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+    
+    
+      # Retain sampling information
+    date_time = first(date_time),
+    file_name = first(file_name),
+
+    .groups = "drop"
+  ) %>%
+  mutate(
+    sample_type = "cruise-2022_DGysi"
+  )
 
 
 ```
@@ -362,39 +390,68 @@ group_by(code) %>%
 
 ```{r}
 
-MFcomp_2022 <- ysi_cruz22_files %>% 
-  filter(file_name == "COMP2_MF") %>% 
-  filter(!is.na(water_body)) %>% 
-  rename(code = water_body) %>% 
- 
-group_by(code) %>% 
+MFcomp_2022 <- ysi_cruz22_files %>%
+  mutate(date_time = as.POSIXct(date_time, format = "%m/%d/%Y %H:%M")) |> 
+  filter(file_name == "COMP2_MF") %>%
+  filter(!is.na(water)) %>%
+  rename(code = water) %>%
+  group_by(code) %>%
   summarise(
+    # Mean values
     chl_ysi = mean(chl_7, na.rm = TRUE),
-    bga_ysi = mean(bga_pc_9, na.rm= TRUE),
-    temp_ysi = mean(temp, na.rm=TRUE),
-    sp_cond_ysi = mean(sp_cond, na.rm = TRUE)
-    ) %>% 
-  ungroup() %>% 
-  mutate(sample_type = "comp2-2022_MFysi")
+    bga_ysi = mean(bga_pc_9, na.rm = TRUE),
+    temp_ysi = mean(temp, na.rm = TRUE),
+    sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
+
+    # Median values
+    chl_ysi_median = median(chl_7, na.rm = TRUE),
+    bga_ysi_median = median(bga_pc_9, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+    
+       # Retain sampling information
+    date_time = first(date_time),
+    file_name = first(file_name),
+
+    .groups = "drop"
+  ) %>%
+  mutate(
+    sample_type = "comp2-2022_MFysi"
+  )
 
 
 
-DGcomp_2022 <- ysi_cruz22_files %>% 
-  filter(file_name == "COMP2_DU") %>% 
-    filter(!is.na(water)) %>% 
-             filter(!water%in% "junk") %>% 
-  rename(code = water) %>% 
- 
-group_by(code) %>% 
+DGcomp_2022 <- ysi_cruz22_files %>%
+    mutate(date_time = as.POSIXct(date_time, format = "%m/%d/%Y %H:%M")) |> 
+  filter(
+    file_name == "COMP2_DU",
+    !is.na(water),
+    water != "junk"
+  ) %>%
+  rename(code = water) %>%
+  group_by(code) %>%
   summarise(
+    # Mean values
     chl_ysi = mean(chl_7, na.rm = TRUE),
-    bga_ysi = mean(bga_pc_9, na.rm= TRUE),
-    temp_ysi = mean(temp, na.rm=TRUE),
-    sp_cond_ysi = mean(sp_cond, na.rm = TRUE)
-    ) %>% 
-  ungroup() %>% 
-  mutate(sample_type = "comp2-2022_DGysi")
+    bga_ysi = mean(bga_pc_9, na.rm = TRUE),
+    temp_ysi = mean(temp, na.rm = TRUE),
+    sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
 
+    # Median values
+    chl_ysi_median = median(chl_7, na.rm = TRUE),
+    bga_ysi_median = median(bga_pc_9, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+    
+       # Retain sampling information
+    date_time = first(date_time),
+    file_name = first(file_name),
+
+    .groups = "drop"
+  ) %>%
+  mutate(
+    sample_type = "comp2-2022_DGysi"
+  )
 
 ```
 
@@ -406,11 +463,12 @@ group_by(code) %>%
 ```{r}
 ####bind DG and MF sonde cruise
 
-cruise_sondes_2022 <- bind_rows(ysi_2022DG_c, ysiF_2022_c, DGcomp_2022, MFcomp_2022) 
-
-
-
-
+cruise_sondes_2022 <- bind_rows(
+  ysi_2022DG_c, ysiF_2022_c,
+  DGcomp_2022, MFcomp_2022
+) |> 
+  rename(source_file = file_name,
+         file_name = sample_type)
 
 ```
 
@@ -504,6 +562,8 @@ ysi2023 <- MF_cruz_22 %>%
 
 ```
 
+
+
 +   2023 chl frequency distribution
 
 ```{r}
@@ -551,6 +611,37 @@ ggsave(file="plots/2023_plots/ysi2023_site_plots.png",width = 16, height = 12, d
 
 ```
 
+
++ 2023 without the spen outlier detection method
+
+```{r}
+
+ysi2023 %>%
+  mutate(date_time = as.POSIXct(date_time)) %>%
+  arrange(code, date_time) %>%
+  ggplot(aes(x = date_time, y = chl_rfu)) +
+  geom_line(colour = "steelblue", linewidth = 0.6) +
+  geom_point(colour = "steelblue", size = 1, alpha = 0.6) +
+  facet_wrap(~ code, scales = "free") +
+  theme_bw() +
+  labs(
+    x = "Date and Time",
+    y = "YSI Chlorophyll Fluorescence (RFU)",
+    title = "YSI Chlorophyll Fluorescence by Site – June 2023"
+  ) +
+  theme(
+    strip.text = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+ggsave(file="plots/2023_plots/ysi2023_chlvsdate_timeatsite.png", width = 10, height = 12, dpi = 300)
+
+
+
+```
+
+
+
 +   2023 filter for outliers
 
 ```{r}
@@ -595,6 +686,7 @@ out_qc_loess23 <- extract_clean_data(refdata = ysi2023,
             outliers = ysicrjul_23_outlier_detect, loess = TRUE,
             var_col = "code",
             threshold = 0.7)  #set threshold to 0.8 to remove the very strong outliers
+
 
 #clean dataset
 nrow(out_qc_loess23)
@@ -655,23 +747,37 @@ ggsave(file="plots/2023_plots/ysi2023_loessfilter_sites_freq_distribution.png", 
 
 ```{r}
 
-final23_df <- out_qc_loess23 %>%
+final23_df <- ysi2023 %>%
   group_by(code) %>%
-  slice_max(order_by = chl_rfu, n = 3) %>%
+  slice_max(order_by = chl_rfu, n = 3, with_ties = FALSE) %>%
   summarise(
+    # Mean values
     chl_ysi = mean(chl_rfu, na.rm = TRUE),
     bga_ysi = mean(bga_rfu, na.rm = TRUE),
     temp_ysi = mean(temp, na.rm = TRUE),
     sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
-    file_name  = unique(file_name)
+
+    # Median values: We cant use medians here because these are top 3 values from the bucket method
+    chl_ysi_median = median(chl_rfu, na.rm = TRUE),
+    bga_ysi_median = median(bga_rfu, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+
+
+    # Retain sampling information
+    date_time = first(date_time),
+    file_name = first(file_name),
+
+    .groups = "drop"
   )
-    
-    
+
+#We will use mean here.
 
 ```
 
 
 +   **2024**
+
 ```{r}
 
 
@@ -860,12 +966,15 @@ out_qc_loess24 <- extract_clean_data(refdata = ysicrjul_24_filter,
 #clean dataset
 nrow(out_qc_loess24)
 
+
 #reference data
 nrow(ysicrjul_24)
 
 out_qc_labeled24 <- classify_data(refdata = ysicrjul_24_filter, 
                                   var_col = "code",
                                 outliers = ysicrjul_24_outlier_detect)
+
+
 
 #Visualize labelled quality controlled dataset
 
@@ -916,19 +1025,34 @@ ggsave(file="plots/2024_plots/ysi2024_loessfilter_Sites_freq_distribution.png", 
 ```
 
 +   final filtering of top points for ysi 
+
 ```{r}
 
 
 final24_df <- out_qc_loess24 %>%
-  group_by(code, year) %>%
-  slice_max(order_by = chl_rfu, n = 3) %>%
-  summarise(
+  group_by(code) %>%
+   summarise(
+    # Mean values
     chl_ysi = mean(chl_rfu, na.rm = TRUE),
     bga_ysi = mean(bga_rfu, na.rm = TRUE),
     temp_ysi = mean(temp, na.rm = TRUE),
     sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
-    file_name  = unique(file_name),
-  ) 
+
+    # Median values
+    chl_ysi_median = median(chl_rfu, na.rm = TRUE),
+    bga_ysi_median = median(bga_rfu, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+
+        # Retain sampling information
+    date_time = first(date_time),
+    file_name = first(file_name),
+
+    .groups = "drop"
+  )
+
+
+
 
 
 ```
@@ -955,6 +1079,19 @@ cr_jul23_merge <- full_join(chl_df_23, final23_df)
 cr_jul23_merge_subset <- cr_jul23_merge %>% 
   dplyr::select(code, ext_chl, chl_ysi, bga_ysi, sp_cond_ysi, temp_ysi, file_name)
 
+######################################################################################
+
+
+cr_jul23_merge_full <- ysi2023 |> 
+  rename(chl_ysi = chl_rfu, 
+         bga_ysi = bga_rfu,
+         temp_ysi = temp,
+         sp_cond_ysi = sp_cond) |> 
+ full_join(chl_df_23) |> 
+  dplyr::select(date_time, code, ext_chl, chl_ysi, bga_ysi, sp_cond_ysi, temp_ysi, file_name)
+
+
+
 ```
 
 +   2024
@@ -979,6 +1116,7 @@ chl_dat_24$DF <- df_func(chl_dat_24$total_vol_in_cuvette, chl_dat_24$sample_vol)
 
 
 #convert final_FU to chl concentration using Pete's formula (for formula refer to WG_2022 analysis R file)
+
 
 #Chl a (ug/l) = 0.0003*F*dilution factor*extract volume (mL) / volume filtered (L)
 #where dilution factor is whether you needed to dilute in order to get a reading.
@@ -1037,10 +1175,16 @@ cruise_sites_22 <- data_2022 %>%
          ext_chl = fu_chl) %>% 
   filter(code %in% c("BG10", "BG13", "BG16", "CNL1", "BG18")) 
   
-#cruise_sites_22 contains extracted chl for matching the 2022 cruise_compar sondes
+#cruise_sites_22 contains extracted chl for matching the 2022 cruise_compar sondes (and 2023 if needed)
 
-ysidata_2022 <- full_join(cruise_sondes_2022, cruise_sites_22, by = "code") %>% 
-  rename(file_name = sample_type)
+ysidata_2022 <- full_join(
+  cruise_sondes_2022,
+  cruise_sites_22,
+  by = c("code")
+) %>%
+  mutate(
+    date_time = lubridate::ymd_hms(date_time)
+  )
 
 
 
@@ -1057,7 +1201,7 @@ ysidata_2022 <- full_join(cruise_sondes_2022, cruise_sites_22, by = "code") %>%
 cr_jul24_merge <- full_join(final24_df, chl_df_24, by = "code")
      
 
-#join ext_chl 2023 cruz with july 2023 ysi data
+#join ext_chl 2024 cruz with july 2024 ysi data
 
 
 cr_jul24_merge_subset <- cr_jul24_merge %>% 
@@ -1065,10 +1209,27 @@ cr_jul24_merge_subset <- cr_jul24_merge %>%
 
 
 
+ysi_field_data <- bind_rows(
+  cr_jul23_merge %>%
+    mutate(date_time = ymd_hms(date_time)),
 
-ysi_field_data <- bind_rows(cr_jul23_merge_subset, cr_jul24_merge_subset, ysidata_2022)  %>% 
+    cr_jul24_merge %>%
+    mutate(date_time = ymd_hms(date_time)),
+
+  ysidata_2022
+) %>%
   mutate(data_type = "field")
 
+
+#######################################################
+
+cr_jul24_merge_full <- out_qc_loess24 |> 
+  rename(chl_ysi = chl_rfu,
+         bga_ysi = bga_rfu,
+         temp_ysi = temp,
+         sp_cond_ysi = sp_cond) |> 
+ full_join(chl_df_24) |> 
+  dplyr::select(date_time, code, ext_chl, chl_ysi, bga_ysi, sp_cond_ysi, temp_ysi, file_name)
 
 
 
@@ -1076,7 +1237,7 @@ ysi_field_data <- bind_rows(cr_jul23_merge_subset, cr_jul24_merge_subset, ysidat
 ```
 
 
-+ Only ysi cruise data
++ Labelled outlier ysi cruise data
 
 
 ```{r}
@@ -1113,24 +1274,33 @@ ysi_cr_labeled22 <- bind_rows(labeled22DG_b, labeled22F_b) %>%
 
 #labeled23
 #labeled24 (BG13 and CHL18 ARE BAD SENSOR DATA)
+ysi_cr_labeled22 <- bind_rows(
+  labeled22DG_b %>%
+    mutate(date_time = as.character(date_time)),
 
-ysi_cr_labeled_2324 <- bind_rows(labeled23, labeled24) %>% 
-    rename(chl_ysi = chl_rfu,
-         bga_ysi = bga_rfu) %>% 
-
+  labeled22F_b %>%
+    mutate(date_time = as.character(date_time))
+) %>%
   mutate(
-    date_time = as.character(date_time),
-    date_time_parsed = parse_date_time(
+    date_time_parsed = lubridate::parse_date_time(
       date_time,
       orders = c(
-  "Ymd HMS",
-  "Ymd HM",
-  "dmy HMS",
-  "dmy HM",
-  "dmY HMS",
-  "mdy HMS",
-  "mdy HM"
-))) 
+        "Ymd HMS",
+        "Ymd HM",
+        "dmy HMS",
+        "dmy HM",
+        "dmY HMS",
+        "mdy HMS",
+        "mdy HM"
+      )
+    )
+  )
+
+
+
+
+
+ysi_cr_labeled_2324 <- bind_rows(labeled23, labeled24)
   
 
 cruz_ysi_nonaveraged <- bind_rows(ysi_cr_labeled22, ysi_cr_labeled_2324)
@@ -1273,16 +1443,25 @@ ggsave(file="plots/2022_plots/expts/MF_expt_loessfilter_general_freq_distributio
 
 #final dataset
 
-MF_EXPER_c <- out_qc_loess22F %>% filter(!is.na(code)) %>% 
+MF_EXPER_c <- out_qc_loess22F %>%
+  filter(!is.na(code)) %>%
   group_by(code) %>%
   slice_max(order_by = chl_rfu_F, n = 3) %>%
   summarise(
+    # Mean values
     chl_ysi = mean(chl_rfu_F, na.rm = TRUE),
-    bga_ysi = mean(bga_rfu_F, na.rm= TRUE),
-    temp_ysi = mean(temp, na.rm=TRUE),
-    sp_cond_ysi = mean(sp_cond, na.rm = TRUE)
-    ) %>% 
-  ungroup() %>% 
+    bga_ysi = mean(bga_rfu_F, na.rm = TRUE),
+    temp_ysi = mean(temp, na.rm = TRUE),
+    sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
+
+    # Median values
+    chl_ysi_median = median(chl_rfu_F, na.rm = TRUE),
+    bga_ysi_median = median(bga_rfu_F, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+
+    .groups = "drop"
+  ) %>%
   mutate(file_name = "MFysi-2022_expt")
 
 ```
@@ -1413,16 +1592,24 @@ ggsave(file="plots/2022_plots/expts/DG_expt_loessfilter_general_freq_distributio
 ##################################################333
 #Final dataset
 
-DU_EXPER_c <- out_qc_loess22DG %>% 
+DU_EXPER_c <- out_qc_loess22DG %>%
   group_by(code) %>%
   slice_max(order_by = chl_rfu_DG, n = 3) %>%
   summarise(
+    # Mean values
     chl_ysi = mean(chl_rfu_DG, na.rm = TRUE),
-    bga_ysi = mean(bga_rfu_DG, na.rm= TRUE),
-    temp_ysi = mean(temp, na.rm=TRUE),
-    sp_cond_ysi = mean(sp_cond, na.rm = TRUE)
-    ) %>% 
-  ungroup() %>% 
+    bga_ysi = mean(bga_rfu_DG, na.rm = TRUE),
+    temp_ysi = mean(temp, na.rm = TRUE),
+    sp_cond_ysi = mean(sp_cond, na.rm = TRUE),
+
+    # Median values
+    chl_ysi_median = median(chl_rfu_DG, na.rm = TRUE),
+    bga_ysi_median = median(bga_rfu_DG, na.rm = TRUE),
+    temp_ysi_median = median(temp, na.rm = TRUE),
+    sp_cond_ysi_median = median(sp_cond, na.rm = TRUE),
+
+    .groups = "drop"
+  ) %>%
   mutate(file_name = "DGysi-2022_expt")
 
 
@@ -1456,7 +1643,7 @@ dilution_factor  <- ext_chl_expt22$DF
 
 extract_volume <- ext_chl_expt22$vol_ext_ml
 
-volume_filtered <- ext_chl_expt22$vol_fil_ml/1000
+volume_filtered <- ext_chl_expt22$vol_fil_ml/1000 #convert from ml to L?
   
 fluoresence_units <- ext_chl_expt22$FU
 
@@ -1693,13 +1880,9 @@ ysi_calib_data <- bind_rows(ysi_field_data, ysi_dilution_expt) %>%
 ```
 
 
-
-
-
 + Linear regression for chl_ysi ~ ext_chl
 
 +   check slopes across years
-
 
 
     + DG sonde sensor
@@ -1915,7 +2098,7 @@ model_1 <- lm(
   log10(ext_chl + 1) ~ 
     log10(chl_ysi + 1) * file_name +
     temp_ysi + sp_cond_ysi,
-  data = calib_data_field_withdg
+  data = ysi_calib_data
 )
 
 summary(model_1)
@@ -1926,7 +2109,7 @@ model_1 <- lm(
   log10(ext_chl + 1) ~ 
     log10(chl_ysi + 1) * file_name +
     temp_ysi + sp_cond_ysi,
-  data = calib_data_field_nodg
+  data = ysi_calib_data
 )
 
 summary(model_1)
@@ -2196,58 +2379,478 @@ ggsave(filename = "plots/CALIB_ysi_all_sensor/ext~ysi_field.png", width = 14, he
 
 ```
 
-
+**Somethings are redone so some code might be repeated**
 
 Transformations
 
 + Log data 
 ```{r}
 
-
-
-ysi_model_data <- ysi_sensor_all%>%
-    mutate(
+ysi_model_data <- ysi_sensor_all |>
+  filter(
+    !is.na(chl_ysi), chl_ysi >= 1,
+    !is.na(chl_ysi_median), chl_ysi_median >= 1
+  ) |>
+  mutate(
     log_ext_chl = log10(ext_chl),
     log_chl = log10(chl_ysi),
     log_bga = log10(bga_ysi),
-    log_spcond = log10(sp_cond_ysi)
+    log_spcond = log10(sp_cond_ysi),
+
+    log_chl_ysi_median = log10(chl_ysi_median),
+    log_bga_ysi_median = log10(bga_ysi_median),
+    log_spcond_ysi_median = log10(sp_cond_ysi_median)
+  ) |>
+  mutate(
+    log_chl_c = as.numeric(scale(log_chl, scale = FALSE)),
+    log_bga_c = as.numeric(scale(log_bga, scale = FALSE)),
+    log_spcond_c = as.numeric(scale(log_spcond, scale = FALSE)),
+
+    log_chl_ysi_median_c = as.numeric(scale(log_chl_ysi_median, scale = FALSE)),
+    log_bga_ysi_median_c = as.numeric(scale(log_bga_ysi_median, scale = FALSE)),
+    log_spcond_ysi_median_c = as.numeric(scale(log_spcond_ysi_median, scale = FALSE)),
+
+    temp_c = as.numeric(scale(temp_ysi, scale = FALSE)),
+    temp_c_ysi_median = as.numeric(scale(temp_ysi_median, scale = FALSE))
+  )
+
+
+```
+
+
++ Check the 2022 DG and F aggreement 
+
+```{r}
+
+
+ysi_2022_compare <- ysi_model_data %>%
+  filter(file_name %in% c("cruise-2022_DGysi",
+                          "cruise-2022_MFysi")) %>%
+  select(code, file_name, chl_ysi, chl_ysi_median, ext_chl) %>%
+  tidyr::pivot_wider(
+    names_from = file_name,
+    values_from = c(chl_ysi, chl_ysi_median)
+  )
+
+
+
+ysi_2022_compare %>%
+  mutate(
+    difference = `chl_ysi_cruise-2022_DGysi` -
+                 `chl_ysi_cruise-2022_MFysi`,
+
+    ratio = `chl_ysi_cruise-2022_DGysi` /
+            `chl_ysi_cruise-2022_MFysi`
+  ) %>%
+  summarise(
+    mean_difference = mean(difference, na.rm = TRUE),
+    mean_ratio = mean(ratio, na.rm = TRUE),
+    sd_difference = sd(difference, na.rm = TRUE)
+  )
+
+
+
+```
+
+We need to harmonise the DG and F sensors.. and have all DG values equivalent to the F sensor
+
+
+```{r}
+
+library(dplyr)
+library(ggplot2)
+
+sensor_harmonization <- lm(
+  `chl_ysi_cruise-2022_MFysi` ~
+    `chl_ysi_cruise-2022_DGysi`,
+  data = ysi_2022_compare
+)
+
+summary(sensor_harmonization)
+confint(sensor_harmonization)
+
+
+#Visualize
+
+ysi_2022_compare %>%
+  ggplot(aes(
+    x = `chl_ysi_cruise-2022_DGysi`,
+    y = `chl_ysi_cruise-2022_MFysi`
+  )) +
+  geom_point(size = 3) +
+  geom_abline(
+    slope = 1, intercept = 0,
+    linetype = "dashed"
+  ) +
+  geom_smooth(method = "lm", se = TRUE) +
+  theme_bw() +
+  labs(
+    x = "DG chlorophyll fluorescence (RFU)",
+    y = "F chlorophyll fluorescence (RFU)"
+  )
+
+
+#Convert 
+
+```
+
+Our equation is: \[F=-1.6436+2.5477(DG)\] using cruise 2022 data
+
+See Fit with the expt data
+
+```{r}
+library(dplyr)
+library(tidyr)
+
+ysi_expt_paired <- ysi_calib_data %>%
+  filter(
+    file_name %in% c("DGysi-2022_expt", "MFysi-2022_expt"),
+    code %in% c("0.015X", "0.031X", "0.062X",
+                "0.125X", "0.25X", "0.5X", "X")
+  ) %>%
+  select(code, file_name, chl_ysi, chl_ysi_median) %>%
+  pivot_wider(
+    names_from = file_name,
+    values_from = c(chl_ysi, chl_ysi_median)
+  ) %>%
+  filter(
+    !is.na(`chl_ysi_DGysi-2022_expt`),
+    !is.na(`chl_ysi_MFysi-2022_expt`)
+  )
+
+
+sensor_harmonization_expt <- lm(
+  `chl_ysi_MFysi-2022_expt` ~
+    `chl_ysi_DGysi-2022_expt`,
+  data = ysi_expt_paired
+)
+
+summary(sensor_harmonization_expt)
+
+
+#visualize
+
+ggplot(
+  ysi_expt_paired,
+  aes(
+    x = `chl_ysi_DGysi-2022_expt`,
+    y = `chl_ysi_MFysi-2022_expt`
+  )
+) +
+  geom_point(size = 3) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  geom_smooth(method = "lm", se = TRUE) +
+  theme_bw() +
+  labs(
+    x = "DG chlorophyll fluorescence (RFU)",
+    y = "F chlorophyll fluorescence (RFU)"
+  )
+
+
+
+#Fit model without highest treatment
+
+sensor_harmonization_noX <- lm(
+  `chl_ysi_MFysi-2022_expt` ~
+    `chl_ysi_DGysi-2022_expt`,
+  data = ysi_expt_paired %>%
+    filter(code != "X")
+)
+
+summary(sensor_harmonization_noX)
+
+
+```
+
+2. Comparing the experimental and cruise calibrations
+Parameter	      2022 cruise	   2022 experiment
+Number of pairs	4	             7
+Slope	          2.5477	       2.2007
+Intercept	     −1.6436	      −1.8803
+R²	            0.9057	       0.9924
+Residual SE	    0.408	         2.201 
+
+
+zero intercept Df to F scale
+```{r}
+
+# Fit zero-intercept DG-to-F calibration
+dg_f_lm_zero <- lm(
+  `chl_ysi_cruise-2022_MFysi` ~
+    0 + `chl_ysi_cruise-2022_DGysi`,
+  data = ysi_2022_compare
+)
+
+# Examine the model
+summary(dg_f_lm_zero)
+
+# Extract the slope
+dg_slope_zero <- unname(coef(dg_f_lm_zero)[1])
+
+dg_slope_zero
+
+```
+
+
+Convert DG fluorescence to the F scale
+
+```{r}
+
+
+library(dplyr)
+library(stringr)
+
+dg_slope_zero <- unname(coef(dg_f_lm_zero)[1])
+
+ysi_sensor_harmonized <- ysi_sensor_all %>%
+  mutate(
+    sensor_id = case_when(
+      str_detect(file_name, regex("DGysi", ignore_case = TRUE)) ~ "DG",
+      str_detect(file_name, regex("MFysi", ignore_case = TRUE)) ~ "F",
+      file_name == "CR24JUL_ysi" ~ "F",
+      file_name == "cruise-ysidata-2023_naphtali" ~ "F",
+      TRUE ~ NA_character_
+    ),
+
+    # Original DG-to-F calibration
+    chl_ysi_F = case_when(
+      sensor_id == "DG" ~ -1.6436 + 2.5477 * chl_ysi,
+      sensor_id == "F" ~ chl_ysi,
+      TRUE ~ NA_real_
+    ),
+
+    chl_ysi_median_F = case_when(
+      sensor_id == "DG" ~ -1.6436 + 2.5477 * chl_ysi_median,
+      sensor_id == "F" ~ chl_ysi_median,
+      TRUE ~ NA_real_
+    ),
+
+    # Zero-intercept DG-to-F calibration
+    chl_ysi_F_zero = case_when(
+      sensor_id == "DG" ~ dg_slope_zero * chl_ysi,
+      sensor_id == "F" ~ chl_ysi,
+      TRUE ~ NA_real_
+    ),
+
+    chl_ysi_median_F_zero = case_when(
+      sensor_id == "DG" ~ dg_slope_zero * chl_ysi_median,
+      sensor_id == "F" ~ chl_ysi_median,
+      TRUE ~ NA_real_
+    )
+  )
+
+#Remove duplicate extracted chlorophyll samples from 2022
+
+ysi_calibration_harmonized <- ysi_sensor_harmonized %>%
+  filter(
+    file_name != "cruise-2022_DGysi"
+  )
+
+
+#Prepare the new calibration dataset
+
+ysi_model_harmonized <- ysi_calibration_harmonized %>%
+  filter(
+    is.finite(ext_chl), ext_chl > 0
   ) %>%
   mutate(
-    log_chl_c = scale(log_chl, scale = FALSE),
-    log_bga_c = scale(log_bga,  scale = FALSE),
-    log_spcond_c = scale(log_spcond, scale = FALSE),
-    temp_c    = scale(temp_ysi,    scale = FALSE)
-  ) %>% 
-  filter(!chl_ysi < 1)
+    # Original DG-to-F calibration
+    log_chl_F = if_else(
+      is.finite(chl_ysi_F) & chl_ysi_F >= 1,
+      log10(pmax(chl_ysi_F, 1)),
+      NA_real_
+    ),
+
+    log_chl_median_F = if_else(
+      is.finite(chl_ysi_median_F) & chl_ysi_median_F >= 1,
+      log10(pmax(chl_ysi_median_F, 1)),
+      NA_real_
+    ),
+
+    # Zero-intercept DG-to-F calibration
+    log_chl_F_zero = if_else(
+      is.finite(chl_ysi_F_zero) & chl_ysi_F_zero >= 1,
+      log10(pmax(chl_ysi_F_zero, 1)),
+      NA_real_
+    ),
+
+    log_chl_median_F_zero = if_else(
+      is.finite(chl_ysi_median_F_zero) & chl_ysi_median_F_zero >= 1,
+      log10(pmax(chl_ysi_median_F_zero, 1)),
+      NA_real_
+    ),
+
+    log_ext_chl = log10(ext_chl)
+  )
+
 
 
 ```
 
 
 
-log transformed
+Re-do models
+
 
 ```{r}
 
+# If the observation belongs to the 2023 cruise, use chl_ysi_F, which contains the mean of the top three #readings.Otherwise, use chl_ysi_median_F, which contains the median fluorescence from the other cruises.
 
-summary(model_MF_log)
+ysi_model_harmonized <- ysi_model_harmonized %>%
+  mutate(
+    # Original DG-to-F calibration
+    chl_mean_calib_F = chl_ysi_F,
 
-model_ysi_log <- lm(log_ext_chl ~ log_chl, data =ysi_model_data)
+    chl_median_calib_F = case_when(
+      file_name == "cruise-ysidata-2023_naphtali" ~ chl_ysi_F,
+      TRUE ~ chl_ysi_median_F
+    ),
 
-summary(model_ysi_log)
+    # Zero-intercept DG-to-F calibration
+    chl_mean_calib_F_zero = chl_ysi_F_zero,
 
-par(mfrow = c(2,2))
-plot(model_ysi_log)
+    chl_median_calib_F_zero = case_when(
+      file_name == "cruise-ysidata-2023_naphtali" ~ chl_ysi_F_zero,
+      TRUE ~ chl_ysi_median_F_zero
+    ),
+
+    # Log transformations: original calibration
+    log_chl_mean_calib_F = if_else(
+      is.finite(chl_mean_calib_F) & chl_mean_calib_F > 0,
+      log10(pmax(chl_mean_calib_F, .Machine$double.eps)),
+      NA_real_
+    ),
+
+    log_chl_median_calib_F = if_else(
+      is.finite(chl_median_calib_F) & chl_median_calib_F > 0,
+      log10(pmax(chl_median_calib_F, .Machine$double.eps)),
+      NA_real_
+    ),
+
+    # Log transformations: zero-intercept calibration
+    log_chl_mean_calib_F_zero = if_else(
+      is.finite(chl_mean_calib_F_zero) & chl_mean_calib_F_zero > 0,
+      log10(pmax(chl_mean_calib_F_zero, .Machine$double.eps)),
+      NA_real_
+    ),
+
+    log_chl_median_calib_F_zero = if_else(
+      is.finite(chl_median_calib_F_zero) & chl_median_calib_F_zero > 0,
+      log10(pmax(chl_median_calib_F_zero, .Machine$double.eps)),
+      NA_real_
+    )
+  )
+
+
+
+#Refit the models
+
+library(dplyr)
+library(lme4)
+library(ggplot2)
+library(ggpubr)
+
+# Set reference cruise
+ysi_model_harmonized$file_name <- relevel(
+  factor(ysi_model_harmonized$file_name),
+  ref = "CR24JUL_ysi"
+)
+
+# Original DG-to-F calibration
+chl_mean_F_model <- lmer(
+  log_ext_chl ~ log_chl_mean_calib_F + (1 | file_name),
+  data = ysi_model_harmonized,
+  REML = TRUE
+)
+
+chl_median_F_model <- lmer(
+  log_ext_chl ~ log_chl_median_calib_F + (1 | file_name),
+  data = ysi_model_harmonized,
+  REML = TRUE
+)
+
+# Zero-intercept DG-to-F calibration
+chl_mean_F_zero_model <- lmer(
+  log_ext_chl ~ log_chl_mean_calib_F_zero + (1 | file_name),
+  data = ysi_model_harmonized,
+  REML = TRUE
+)
+
+chl_median_F_zero_model <- lmer(
+  log_ext_chl ~ log_chl_median_calib_F_zero + (1 | file_name),
+  data = ysi_model_harmonized,
+  REML = TRUE
+)
+
+# Model summaries
+summary(chl_mean_F_model)
+summary(chl_median_F_model)
+summary(chl_mean_F_zero_model)
+summary(chl_median_F_zero_model)
+
+#compare the models
+
+# Common observations across all four predictors
+ysi_model_compare <- ysi_model_harmonized %>%
+  filter(
+    if_all(
+      c(
+        log_ext_chl,
+        log_chl_mean_calib_F,
+        log_chl_median_calib_F,
+        log_chl_mean_calib_F_zero,
+        log_chl_median_calib_F_zero
+      ),
+      is.finite
+    )
+  )
+
+# Refit on identical observations using ML
+model_list <- list(
+  Mean_original = chl_mean_F_model,
+  Median_original = chl_median_F_model,
+  Mean_zero = chl_mean_F_zero_model,
+  Median_zero = chl_median_F_zero_model
+)
+
+model_list_ML <- lapply(model_list, function(m) {
+  update(m, data = ysi_model_compare, REML = FALSE)
+})
+
+# Compare AIC
+data.frame(
+  model = names(model_list_ML),
+  AIC = sapply(model_list_ML, AIC),
+  BIC = sapply(model_list_ML, BIC),
+  logLik = sapply(model_list_ML, function(m) as.numeric(logLik(m)))
+) %>%
+  arrange(AIC)
+
+
+
+#Diagnostic plot for all models
+
+par(mfrow = c(2, 2))
+
+plot(chl_mean_F_model, main = "Mean: original")
+plot(chl_median_F_model, main = "Median: original")
+plot(chl_mean_F_zero_model, main = "Mean: zero intercept")
+plot(chl_median_F_zero_model, main = "Median: zero intercept")
+
+par(mfrow = c(1, 1))
 
 
 
 
-ysi_model_data %>% 
-  ggplot(aes(log_chl, log_ext_chl)) +
+
+
+
+ysi_model_harmonized %>% 
+  ggplot(aes(log_chl_F_zero, log_ext_chl)) +
   geom_point() +
   geom_smooth(method = "lm", se = FALSE, color = "red") +
   #acet_wrap(~ file_name, scales = "free_y") +
-  theme_bw(base_size = 14) +
+  theme_bw(base_size = 16) +
   theme(
     panel.background = element_blank(),
     panel.grid.major = element_blank(),
@@ -2271,123 +2874,545 @@ ggsave(filename = "plots/CALIB_ysi_all_sensor/log_ext~ysi_4.png", height=10, wid
 
 
 
+# Original DG-to-F calibration
+chl_mean_F_ML <- update(chl_mean_F_model, REML = FALSE)
+chl_median_F_ML <- update(chl_median_F_model, REML = FALSE)
 
+# Zero-intercept DG-to-F calibration
+chl_mean_F_zero_ML <- update(chl_mean_F_zero_model, REML = FALSE)
+chl_median_F_zero_ML <- update(chl_median_F_zero_model, REML = FALSE)
 
-```
-
-In the DG sensor data, there is a point of 0.4 at BG13 which I think is faulty, maybe the sensor wasn't sensitive enough because it's  corresponding extracted_chl is high enough ~17ug/l to warrant a sonde response above 1ug/l. From the model, excluding this point elevates the R2 value from 0.009 to 0.23 which is better.The point shifts the slope to negative.
-
-
-
-
-+ Mixed effect model
-
-```{r}
-
-ysi_model_data$file_name <- relevel(
-  factor(ysi_model_data$file_name), 
-  ref = "cruise-ysidata-2023_naphtali" 
+# Compare all four models
+AIC(
+  chl_mean_F_ML,
+  chl_median_F_ML,
+  chl_mean_F_zero_ML,
+  chl_median_F_zero_ML
 )
 
 
 
-# 1 Run the Mixed Effects Model (lmer)
-# This treats each cruise as a random sample from a larger population
-library(lme4)
-model_mixed_ysi<- lmer(log_ext_chl ~ log_chl + (1 | file_name), data = ysi_model_data)
-summary(model_mixed_ysi)
 
-par(mfrow = c(2,2))
-plot(model_mixed_ysi)
-
-
-
-```
-
-+ Predict values for global (flat average) and lmer model (accounts for cruise as random effect)
-
-```{r}
+ysi_model_harmonized %>%
+  group_by(file_name) %>%
+  summarise(
+    n = n(),
+    mean_F = mean(chl_mean_calib_F, na.rm = TRUE),
+    median_F = mean(chl_median_calib_F, na.rm = TRUE),
+    max_difference = max(
+      abs(chl_mean_calib_F - chl_median_calib_F),
+      na.rm = TRUE
+    ),
+    .groups = "drop"
+  )
 
 
-#Global model predicted values
-
-ysi_model_data$pred_log_global <- predict(model_ysi_log, newdata = ysi_model_data)
-
-sigma_log <- summary(model_ysi_log)$sigma^2
-
-bcf_log <- exp((sigma_log^2 / 2) * (log(10)^2)) #corrects log bias
-
-ysi_model_data$pred_ext_chl_global <- 10^(ysi_model_data$pred_log_global) * bcf_log
-
-
-# 1. Extract Fixed Effects and Sigma
-coeffs <- fixef(model_mixed_ysi)
-b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed_ysi)
-
-
-
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
-
-# 3. Predict for your dataset
-
-ysi_model_data <- ysi_model_data %>%
+#which point shows the highest mean and median difference
+ysi_model_harmonized %>%
+  filter(file_name == "CR24JUL_ysi") %>%
   mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
+    difference = chl_mean_calib_F - chl_median_calib_F
+  ) %>%
+  arrange(desc(abs(difference))) %>%
+  select(
+    file_name,
+    code,
+    chl_mean_calib_F,
+    chl_median_calib_F,
+    difference,
+    ext_chl
   )
 
 
 
+```
+
+
+The model re-do using only F sensor bring the R2 to 0.21. The zero intercept model is the same
+
+Models:
+For the mean model:
+\[\log_{10}(\mathrm{Chl}_{ext})=0.5815+0.4292\log_{10}(F)\]
+
+For the median model:
+\[\log_{10}(\mathrm{Chl}_{ext})=0.5410+0.4967\log_{10}(F_{\mathrm{median}})\]
+
+
+
++ Run the Mixed Effects Model (lmer) - account for temporal auto correlation plus deployment differences
+
+```{r}
+
+library(dplyr)
+library(nlme)
+library(lubridate)
+
+#create dataset
+
+chl_model_data <- ysi_model_harmonized %>%
+  filter(
+    !is.na(date_time),
+    !is.na(file_name),
+    if_all(
+      c(
+        log_ext_chl,
+        log_chl_mean_calib_F,
+        log_chl_median_calib_F,
+        log_chl_mean_calib_F_zero,
+        log_chl_median_calib_F_zero
+      ),
+      is.finite
+    )
+  ) %>%
+  mutate(
+    file_name = factor(file_name),
+    date_time = as.POSIXct(date_time)
+  ) %>%
+  arrange(file_name, date_time) %>%
+  group_by(file_name) %>%
+  mutate(
+    time_hours = as.numeric(
+      difftime(date_time, min(date_time), units = "hours")
+    )
+  ) %>%
+  ungroup()
+
+#Fit the models
+
+# Mean: random intercept
+chl_mean_lme <- lme(
+  fixed = log_ext_chl ~ log_chl_mean_calib_F,
+  random = ~1 | file_name,
+  data = chl_model_data,
+  method = "ML"
+)
+
+# Mean: random intercept + temporal autocorrelation
+chl_mean_car1 <- lme(
+  fixed = log_ext_chl ~ log_chl_mean_calib_F,
+  random = ~1 | file_name,
+  correlation = corCAR1(form = ~time_hours | file_name),
+  data = chl_model_data,
+  method = "ML"
+)
+
+# Median: random intercept
+chl_median_lme <- lme(
+  fixed = log_ext_chl ~ log_chl_median_calib_F,
+  random = ~1 | file_name,
+  data = chl_model_data,
+  method = "ML"
+)
+
+# Median: random intercept + temporal autocorrelation
+chl_median_car1 <- lme(
+  fixed = log_ext_chl ~ log_chl_median_calib_F,
+  random = ~1 | file_name,
+  correlation = corCAR1(form = ~time_hours | file_name),
+  data = chl_model_data,
+  method = "ML"
+)
+
+
+# Fit the zero-intercept DG-to-F models
+
+# Mean: zero-intercept calibration, random intercept
+chl_mean_lme_zero <- lme(
+  fixed = log_ext_chl ~ log_chl_mean_calib_F_zero,
+  random = ~1 | file_name,
+  data = chl_model_data,
+  method = "ML"
+)
+
+# Mean: zero-intercept calibration + temporal autocorrelation
+chl_mean_car1_zero <- lme(
+  fixed = log_ext_chl ~ log_chl_mean_calib_F_zero,
+  random = ~1 | file_name,
+  correlation = corCAR1(form = ~time_hours | file_name),
+  data = chl_model_data,
+  method = "ML"
+)
+
+# Median: zero-intercept calibration, random intercept
+chl_median_lme_zero <- lme(
+  fixed = log_ext_chl ~ log_chl_median_calib_F_zero,
+  random = ~1 | file_name,
+  data = chl_model_data,
+  method = "ML"
+)
+
+# Median: zero-intercept calibration + temporal autocorrelation
+chl_median_car1_zero <- lme(
+  fixed = log_ext_chl ~ log_chl_median_calib_F_zero,
+  random = ~1 | file_name,
+  correlation = corCAR1(form = ~time_hours | file_name),
+  data = chl_model_data,
+  method = "ML"
+)
+
+#Compare all eight models using AIC
+
+AIC(
+  chl_mean_lme,
+  chl_mean_car1,
+  chl_median_lme,
+  chl_median_car1,
+  chl_mean_lme_zero,
+  chl_mean_car1_zero,
+  chl_median_lme_zero,
+  chl_median_car1_zero
+)
+
+
+
+
+
+
+
+
+#Inspect
+summary(chl_mean_car1)
+summary(chl_median_car1)
+
+
+#does correcting for autocorrelation improve the model?
+
+coef(chl_mean_car1$modelStruct$corStruct,
+     unconstrained = FALSE)
+
+coef(chl_median_car1$modelStruct$corStruct,
+     unconstrained = FALSE)
 
 ```
+
+comparing the mean and median models using leave-one-deployment-out cross-validation (LODO-CV). This is particularly relevant because our calibration will eventually be applied to historical YSI observations collected under different deployments.
+
+Our results establish which downstream calibration model fits the extracted chlorophyll observations best. They do not tell us whether the original or zero-intercept DG-to-F conversion is more accurate.
+
+
+Examine residuals
+
+```{r}
+
+library(ggplot2)
+
+chl_model_data %>%
+  mutate(
+    resid_mean = resid(chl_mean_lme, type = "normalized"),
+    resid_median = resid(chl_median_lme, type = "normalized")
+  ) %>%
+  select(file_name, resid_mean, resid_median) %>%
+  tidyr::pivot_longer(
+    cols = starts_with("resid"),
+    names_to = "model",
+    values_to = "residual"
+  ) %>%
+  ggplot(aes(x = model, y = residual, fill = model)) +
+  geom_boxplot() +
+  facet_wrap(~file_name) +
+  theme_bw()
+
+
+
+ggsave(filename = "plots/CALIB_ysi_all_sensor/chl_medianvsmeanresiduals.png", height=10, width=14, dpi=300)
+
+
+
+#Let's check Pearson residuals ((obs-pred)/sd)
+
+ysi_residuals <- chl_model_data %>%
+  mutate(
+    # Pearson residuals
+    resid_mean = as.numeric(resid(chl_mean_lme, type = "pearson")),
+    resid_median = as.numeric(resid(chl_median_lme, type = "pearson")),
+
+    # Raw residuals (log10 scale)
+    resid_mean_raw = as.numeric(resid(chl_mean_lme, type = "response")),
+    resid_median_raw = as.numeric(resid(chl_median_lme, type = "response")),
+
+    # Fitted values (log10 scale)
+    fitted_mean = as.numeric(fitted(chl_mean_lme, level = 1)),
+    fitted_median = as.numeric(fitted(chl_median_lme, level = 1))
+  )
+
+#Plot
+
+ggplot(ysi_residuals, aes(fitted_mean, resid_mean)) +
+  geom_point(size = 2.5, alpha = 0.8) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  facet_wrap(~ file_name) +
+  theme_bw() +
+  labs(
+    x = "Fitted log10 extracted chlorophyll",
+    y = "Pearson residual",
+    title = "Mean fluorescence model"
+  )
+
+ggsave(filename = "plots/CALIB_ysi_all_sensor/chl_mean_pearsonresiduals.png", height=10, width=14, dpi=300)
+
+#Largest Pearson residuals  >>>> CHL26
+
+ysi_residuals %>%
+  filter(abs(resid_mean) > 2) %>%
+  arrange(desc(abs(resid_mean))) %>%
+  select(
+    file_name, code,
+    ext_chl, chl_ysi_F,
+    fitted_mean, resid_mean
+  )
+
+
+chl_mean_F_noCHL26 <- lmer(
+  log_ext_chl ~ log_chl_F + (1 | file_name),
+  data = ysi_model_harmonized %>%
+    filter(!(file_name == "CR24JUL_ysi" & code == "CHL26")),
+  REML = TRUE
+)
+
+fixef(chl_mean_F_model)
+fixef(chl_mean_F_noCHL26)
+
+```
+
+CHL26 is poorly predicted but not particularly influential on the fixed-effect coefficients.
+
+
++ Predict values for lmer model (accounts for cruise as random effect)
+
+
+```{r}
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(nlme)
+
+# ============================================================
+# 1. Predict log10 extracted chlorophyll
+# ============================================================
+
+# Global predictions: fixed effects only
+chl_model_data$pred_log_global <- predict(
+  chl_median_lme,
+  newdata = chl_model_data,
+  level = 0
+)
+
+# Mixed-model predictions: fixed + cruise random effects
+chl_model_data$pred_log_mm <- predict(
+  chl_median_lme,
+  newdata = chl_model_data,
+  level = 1
+)
+
+
+# ============================================================
+# 2. Calculate back-transformation bias correction
+# ============================================================
+
+# Residual variance on log10 scale
+sigma_log <- chl_median_lme$sigma^2
+
+# Bias correction factor
+bcf_log <- exp((sigma_log / 2) * log(10)^2)
+
+
+# ============================================================
+# 3. Back-transform predictions to extracted chlorophyll (µg/L)
+# ============================================================
+
+chl_model_data <- chl_model_data %>%
+  mutate(
+    pred_ext_chl_global = 10^pred_log_global * bcf_log,
+    pred_ext_mm = 10^pred_log_mm * bcf_log
+  )
+
+
+# ============================================================
+# 4. Reshape data for plotting
+# ============================================================
+
+chl_model_data_long <- chl_model_data %>%
+  pivot_longer(
+    cols = c(pred_ext_chl_global, pred_ext_mm),
+    names_to = "model",
+    values_to = "predicted_chl"
+  ) %>%
+  mutate(
+    model = recode(
+      model,
+      pred_ext_chl_global = "Global model (level 0)",
+      pred_ext_mm = "Mixed model (level 1)"
+    )
+  )
+
+
+# ============================================================
+# 5. Plot observed versus predicted chlorophyll
+# ============================================================
+
+chl_prediction_plot <- ggplot(
+  chl_model_data_long,
+  aes(x = ext_chl, y = predicted_chl, colour = model)
+) +
+  geom_point(size = 2.5, alpha = 0.8) +
+  geom_abline(
+    slope = 1,
+    intercept = 0,
+    linetype = "dashed"
+  ) +
+  coord_fixed(
+    ratio = 1,
+    xlim = c(0, 50),
+    ylim = c(0, 50)
+  ) +
+  labs(
+    x = "Observed Extracted Chlorophyll (µg/L)",
+    y = "Predicted Extracted Chlorophyll (µg/L)",
+    colour = "Prediction",
+    title = "YSI Chlorophyll Calibration: Observed vs Predicted"
+  ) +
+  theme_bw()
+
+chl_prediction_plot
+
+
+# ============================================================
+# 6. Save plot
+# ============================================================
+
+ggsave(
+  filename = "plots/CALIB_ysi_all_sensor/chl_observed_vs_predicted.png",
+  plot = chl_prediction_plot,
+  height = 10,
+  width = 14,
+  dpi = 300
+)
+
+```
+
+level = 1 uses the estimated random intercept for a cruise already represented in our calibration dataset.
+
+level = 0 uses the overall calibration relationship, without a cruise-specific adjustment.
+
+
+Visualize predicitons
+
+```{r}
+
+
+library(ggplot2)
+library(dplyr)
+
+ggplot(chl_model_data,
+       aes(x = ext_chl,
+           y = pred_ext_chl_global,
+           colour = file_name)) +
+  geom_point(size = 3, alpha = 0.8) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    colour = "black"
+  ) +
+  coord_equal() +
+  theme_bw() +
+  labs(
+    x = "Observed extracted Chl-a (µg/L)",
+    y = "Predicted extracted Chl-a (µg/L)",
+    colour = "Cruise",
+    title = "YSI chlorophyll calibration: Observed vs predicted"
+  )
+
+
+
+#Addding prediction with level =1
+
+# Global predictions (level = 0)
+chl_model_data$pred_log_global <- predict(
+  chl_median_lme,
+  newdata = chl_model_data,
+  level = 0
+)
+
+# Deployment-specific predictions (level = 1)
+chl_model_data$pred_log_mm <- predict(
+  chl_median_lme,
+  newdata = chl_model_data,
+  level = 1
+)
+
+# Bias correction
+sigma_log <- chl_median_lme$sigma^2
+bcf_log <- exp((sigma_log / 2) * log(10)^2)
+
+# Back-transform
+chl_model_data <- chl_model_data %>%
+  mutate(
+    pred_ext_chl_global = 10^pred_log_global * bcf_log,
+    pred_ext_mm = 10^pred_log_mm * bcf_log
+  )
+
+```
+
 
 + Evaluate both global and mixed effects model _ plot both models and compare with observed
 
 ```{r}
 
-ysi_model_data_long <-ysi_model_data %>% 
+
+chl_model_data_long <- chl_model_data %>%
   pivot_longer(
-    cols = c(ext_chl, pred_ext_chl_global, pred_ext_mm),
+    cols = c(pred_ext_chl_global, pred_ext_mm),
     names_to = "model",
-               values_to = "chlorophyll") %>%
-mutate(type = ifelse(model == "ext_chl", "Observed", "Predicted"))
-
-
+    values_to = "predicted_chl"
+  ) %>%
+  mutate(
+    model = dplyr::recode(
+      model,
+      pred_ext_chl_global = "Global model (level 0)",
+      pred_ext_mm = "Mixed model (level 1)"
+    )
+  )
 
 ggplot(
-  ysi_model_data,
-  aes(x = ext_chl)
+  chl_model_data_long,
+  aes(x = ext_chl, y = predicted_chl, colour = model)
 ) +
-  geom_point(aes(y = pred_ext_chl_global, color = "Global model"), size = 2) +
-   geom_point(aes(y = pred_ext_mm, color = "Mixed model"), size = 2) +
-  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
-  
-
-  labs(
-    x = "Observed Extracted Chlorophyll",
-    y = "Predicted Extracted Chlorophyll",
-    color = "Model"
+  geom_point(size = 2.5, alpha = 0.8) +
+  geom_abline(
+    slope = 1,
+    intercept = 0,
+    linetype = "dashed"
   ) +
+  coord_fixed(
+    ratio = 1,
+    xlim = c(0, 50),
+    ylim = c(0, 50)
+  ) +
+  labs(
+    x = "Observed Extracted Chlorophyll (µg/L)",
+    y = "Predicted Extracted Chlorophyll (µg/L)",
+    colour = "Model"
+  ) +
+  theme_bw() +
   theme_bw(base_size = 10) +
   theme(
     panel.background = element_blank(),
     panel.grid.major = element_blank(),
-    panel.grid.minor = element_line(colour = "gray90", linetype = "dotted", linewidth = 0.5),
+    panel.grid.minor = element_line(
+      colour = "gray90",
+      linetype = "dotted",
+      linewidth = 0.5
+    ),
     legend.position = "right",
-      legend.text = element_text(size = 12),   # 👈 increases legend labels
-  legend.title = element_text(size = 14),
-  
+    legend.text = element_text(size = 12),
+    legend.title = element_text(size = 14),
     axis.text = element_text(size = 16, margin = margin(t = 15)),
     axis.title = element_text(size = 14),
-    axis.text.x = element_text(vjust = 1, hjust = 1),
-    #plot.title = element_text(hjust = 0.5, size = 30, face = "bold"),
-  ) 
+    axis.text.x = element_text(vjust = 1, hjust = 1)
+  )
 
-#+  guides(color = guide_legend(override.aes = list(size = 8))) + 
-  
 
 
 ggsave(file="plots/CALIB_ysi_all_sensor/plot_models_predictedvsobs_extchl.png", width = 16, height = 10, dpi = 300)
@@ -2395,7 +3420,7 @@ ggsave(file="plots/CALIB_ysi_all_sensor/plot_models_predictedvsobs_extchl.png", 
 
 
 
-# Calculate metrics
+# Calculate metrics: These are for an old mean model
 
 library(Metrics)
 
@@ -2414,64 +3439,261 @@ print(ysi_rmse_table)
 
 ```
 
-# validation (Mixed effects model)
 
-+   Test/Train 
++ Refit the ysi-chl-ext model with out the 2022 data and then use the model to predict the ext-chl of 2022
 
 ```{r}
 
-#library(boot)
+chl_model_train_no2022 <- chl_model_data %>%
+  filter(!str_detect(file_name, "2022")) %>%
+  mutate(file_name = droplevels(file_name))
 
-#cv.glm(c3_calib_data_clean, model_log, K = 10)$delta
+#Fit
+chl_median_lme_no2022 <- nlme::lme(
+  fixed = log_ext_chl ~ log_chl_median_calib_F,
+  random = ~1 | file_name,
+  data = chl_model_train_no2022,
+  method = "ML"
+)
 
-
-library(dplyr)
-
-set.seed(123)
-
-K <- 10
-folds <- sample(rep(1:K, length.out = nrow(ysi_model_data)))
-
-cv_results <- data.frame()
-
-for (k in 1:K) {
-  
-  train <- ysi_model_data[folds != k, ]
-  test  <- ysi_model_data[folds == k, ]
-  
-# 1. Extract Fixed Effects and Sigma
-
-model <- model_mixed_ysi
-summary(model)
-coeffs <- fixef(model_mixed_ysi)
-b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed_ysi)
+chl_model_train_no2022 %>%
+  count(file_name)
 
 
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
+# Fit validation model
 
-# 3. Predict for your dataset
-test <- test %>%
+chl_median_lme_no2022 <- nlme::lme(
+  fixed = log_ext_chl ~ log_chl_median_calib_F,
+  random = ~1 | file_name,
+  data = chl_model_train_no2022,
+  method = "ML"
+)
+
+summary(chl_median_lme_no2022)
+
+```
+
+Prepare the 2022 observations for prediction
+
+```{r}
+
+
+ysi_2022_validation <- ysi_sensor_harmonized %>%
+  filter(
+    file_name %in% c(
+      "cruise-2022_DGysi",
+      "cruise-2022_MFysi"
+    ),
+    is.finite(ext_chl),
+    ext_chl > 0
+  ) %>%
   mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
+    log_original = if_else(
+      is.finite(chl_ysi_median_F) & chl_ysi_median_F > 0,
+      log10(pmax(chl_ysi_median_F, .Machine$double.eps)),
+      NA_real_
+    ),
+    log_zero = if_else(
+      is.finite(chl_ysi_median_F_zero) & chl_ysi_median_F_zero > 0,
+      log10(pmax(chl_ysi_median_F_zero, .Machine$double.eps)),
+      NA_real_
+    )
   )
 
-  
-  # Store results
-  cv_results <- rbind(cv_results, test)
+#Generate predictions without losing observations
+
+predict_2022 <- function(data, predictor, model) {
+
+  predictions <- rep(NA_real_, nrow(data))
+  valid <- which(is.finite(data[[predictor]]))
+
+  if (length(valid) > 0) {
+    newdata <- data[valid, , drop = FALSE]
+    newdata$log_chl_median_calib_F <- newdata[[predictor]]
+
+    predictions[valid] <- 10^as.numeric(
+      predict(model, newdata = newdata, level = 0)
+    )
+  }
+
+  predictions
 }
 
-# Final RMSE: the square root of the average of squared differences between observed and predicted values
-rmse_mm_ysi<- rmse(cv_results$ext_chl, cv_results$pred_ext_mm)
+ysi_2022_validation <- ysi_2022_validation %>%
+  mutate(
+    pred_original = predict_2022(
+      ., "log_original", chl_median_lme_no2022
+    ),
+    pred_zero = predict_2022(
+      ., "log_zero", chl_median_lme_no2022
+    )
+  )
+
+
+#Compare prediction accuracy
+
+ysi_2022_validation %>%
+  group_by(sensor_id) %>%
+  summarise(
+    n = n(),
+    RMSE_original = sqrt(
+      mean((pred_original - ext_chl)^2, na.rm = TRUE)
+    ),
+    RMSE_zero = sqrt(
+      mean((pred_zero - ext_chl)^2, na.rm = TRUE)
+    ),
+    MAE_original = mean(
+      abs(pred_original - ext_chl), na.rm = TRUE
+    ),
+    MAE_zero = mean(
+      abs(pred_zero - ext_chl), na.rm = TRUE
+    ),
+    .groups = "drop"
+  )
+
 
 
 
 ```
 
-So using the mixed effects model, the prediction is `r rmse_mm_ysi`ug/l more than the actual extracted chl would have been.
+
+
+
+
+
+
+# validation (Mixed effects model): this is for the old mean model.
+
++   Test/Train 
+
+```{r}
+
+library(dplyr)
+library(nlme)
+library(ggplot2)
+
+# ============================================================
+# 1. Leave-one-cruise-out cross-validation
+# ============================================================
+
+cruises <- unique(chl_model_data$file_name)
+
+cv_results <- data.frame()
+
+for (cruise in cruises) {
+
+  # Split data by cruise
+  train <- chl_model_data %>%
+    filter(file_name != cruise) %>%
+    droplevels()
+
+  test <- chl_model_data %>%
+    filter(file_name == cruise)
+
+  # Fit model using training cruises only
+  model_cv <- lme(
+    fixed = log_ext_chl ~ log_chl_median_calib_F,
+    random = ~1 | file_name,
+    data = train,
+    method = "ML"
+  )
+
+  # Predict held-out cruise using fixed effects only
+  test$log_pred_mm <- predict(
+    model_cv,
+    newdata = test,
+    level = 0
+  )
+
+  # Calculate bias correction using training residual variance
+  sig <- model_cv$sigma
+
+  bcf_mm <- exp((sig^2 / 2) * log(10)^2)
+
+  # Back-transform predictions
+  test <- test %>%
+    mutate(
+      pred_ext_mm = 10^log_pred_mm * bcf_mm,
+      held_out_cruise = as.character(cruise)
+    )
+
+  # Store results
+  cv_results <- bind_rows(cv_results, test)
+}
+
+
+# ============================================================
+# 2. Calculate overall predictive performance
+# ============================================================
+
+rmse_mm_ysi <- sqrt(
+  mean((cv_results$ext_chl - cv_results$pred_ext_mm)^2)
+)
+
+mae_mm_ysi <- mean(
+  abs(cv_results$ext_chl - cv_results$pred_ext_mm)
+)
+
+bias_mm_ysi <- mean(
+  cv_results$pred_ext_mm - cv_results$ext_chl
+)
+
+cat("LOOCV RMSE:", round(rmse_mm_ysi, 3), "µg/L\n")
+cat("LOOCV MAE:", round(mae_mm_ysi, 3), "µg/L\n")
+cat("LOOCV Bias:", round(bias_mm_ysi, 3), "µg/L\n")
+
+
+rmse  <- rmse_mm_ysi
+
+```
+
+So using the mixed effects model, the prediction is `r rmse_mm_ysi`ug/l more than the actual extracted chl would have been.On average, our predicted chlorophyll concentrations differ from observed concentrations by approximately 5.3 µg/L.
+
+prediction errors increase with extracted chlorophyll concentration?
+
+```{r}
+
+cv_results <- cv_results %>%
+  mutate(
+    prediction_error = pred_ext_mm - ext_chl,
+    abs_error = abs(prediction_error)
+  )
+
+ggplot(cv_results, aes(ext_chl, prediction_error,
+                       colour = held_out_cruise)) +
+  geom_point(size = 3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  labs(
+    x = "Observed Extracted Chlorophyll (µg/L)",
+    y = "Prediction Error (µg/L)",
+    colour = "Held-out cruise",
+    title = "YSI Calibration: Cross-validated Prediction Errors"
+  )
+
+
+#revist the calib dataset
+
+chl_model_data %>%
+  group_by(file_name) %>%
+  summarise(
+    n = n(),
+    mean_chl_F = mean(chl_mean_calib_F, na.rm = TRUE),
+    median_chl_F = median(chl_median_calib_F, na.rm = TRUE),
+    min_chl_F = min(chl_median_calib_F, na.rm = TRUE),
+    max_chl_F = max(chl_median_calib_F, na.rm = TRUE),
+    mean_ext_chl = mean(ext_chl, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+```
+
+July 2024 (red) shows the strongest problems at high chlorophyll.
+- At approximately 45 µg/L observed chlorophyll, the model underpredicts by about 34 µg/L.
+- At approximately 6–7 µg/L observed chlorophyll, another observation is overpredicted by about 43 µg/L.
+- Most other July 2024 observations have considerably smaller errors.
+
 
 
 
@@ -2519,6 +3741,7 @@ ysi_month_b_NA <- ysi_month_b %>%
 
 ```
 
+
 + Clean the monthly data
 
 ```{r}
@@ -2529,8 +3752,6 @@ ysi_month_c <- ysi_month_b %>%
 
          
 ```
-
-
 
 
 
@@ -2577,44 +3798,135 @@ MF_month <- MF_month %>%
 
 
 
-+ all ysi monthly files
++ all ysi monthly files_full data
 
 ```{r}
 
 
-
-monthly_ysi_data <-  ysi_month_c %>% 
-    rename(chl_rfu = chl_7,
-         bga_rfu = bga_pc_9)
-
-
-
-
-
-#transform data
-
-monthly_ysi_data$log_chl = log10(monthly_ysi_data$chl_rfu)
-
-
-model <- model_mixed_ysi
-coeffs <- fixef(model_mixed_ysi)
-b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed_ysi)
-
-
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
-
-# 3. Predict for your dataset
-monthly_ysi_data <- monthly_ysi_data %>%
+monthly_ysi_data_full <- ysi_month_c %>%
+  rename(
+    chl_rfu = chl_7,
+    bga_rfu = bga_pc_9
+  ) %>%
+ filter(!chl_rfu <0 & !chl_rfu>100) |> 
   mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform and add correction term
+    sample_id = location
   )
 
 
-write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
+# 1. Extract coefficients from our updated YSI model
+model <- chl_median_lme
+
+coeffs <- nlme::fixef(model)
+
+b0 <- coeffs["(Intercept)"]
+b1 <- coeffs["log_chl_median_calib_F"]
+
+sig <- model$sigma
+
+# 2. Calculate bias correction factor
+bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
+
+# 3. Harmonize DG to F scale and predict extracted chlorophyll
+monthly_ysi_data_full <- monthly_ysi_data_full %>%
+  mutate(
+    # Convert DG readings to F-equivalent fluorescence
+    chl_rfu_F = case_when(
+      sample_id == "DUNGA" ~ -1.6436 + 2.5477 * chl_rfu,
+      sample_id == "MFANGANO" ~ chl_rfu,
+      TRUE ~ NA_real_
+    ),
+
+    # Log10-transformed F-equivalent fluorescence
+    log_chl_rfu_F = if_else(
+      chl_rfu_F > 0,
+      log10(chl_rfu_F),
+      NA_real_
+    ),
+
+    # Predict log10 extracted chlorophyll
+    log_pred_mm = b0 + b1 * log_chl_rfu_F,
+
+    # Back-transform and apply bias correction
+    pred_ext_mm = 10^log_pred_mm * bcf_mm
+  )
+
+
+
+write_csv(monthly_ysi_data_full, file = "all_monthly_ysi_data_full.csv")
+
+
+```
+
+
++ all ysi monthly files_filtered
+
+```{r}
+
+
+monthly_ysi_data_filtered <- ysi_month_c %>%
+rename(
+    chl_rfu = chl_7,
+    bga_rfu = bga_pc_9
+  ) |> 
+filter(!chl_rfu <0 & !chl_rfu >100)%>%
+  mutate(
+    sample_id = location,
+    date = as.Date(date_time_parsed)
+  ) %>%
+  group_by(sample_id, date) %>%
+  mutate(
+    chl_ysi_median = if (all(is.na(chl_rfu))) NA_real_
+                     else median(chl_rfu, na.rm = TRUE)) %>%
+  ungroup()
+
+
+
+# 1. Extract coefficients from our updated YSI model
+model <- chl_median_lme
+
+coeffs <- nlme::fixef(model)
+
+b0 <- coeffs["(Intercept)"]
+b1 <- coeffs["log_chl_median_calib_F"]
+
+sig <- model$sigma
+
+# 2. Calculate bias correction factor
+bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
+
+# 3. Harmonize DG to F scale and predict extracted chlorophyll
+monthly_ysi_data_filtered <- monthly_ysi_data_filtered %>%
+  mutate(
+    # Convert DG readings to F-equivalent fluorescence
+    chl_ysi_median_F = case_when(
+      sample_id == "DUNGA" & lubridate::year(date) <= 2022 ~
+        -1.6436 + 2.5477 * chl_ysi_median,
+
+      sample_id == "DUNGA" & lubridate::year(date) >= 2023 ~
+        chl_ysi_median,
+
+      sample_id == "MFANGANO" ~ chl_ysi_median,
+
+      TRUE ~ NA_real_
+    ),
+
+    # Log10-transformed protocol-adjusted predictor
+    log_chl_median_calib_F = if_else(
+      chl_ysi_median_F > 0,
+      log10(chl_ysi_median_F),
+      NA_real_
+    ),
+
+    # Predict log10 extracted chlorophyll using fixed effects
+    log_pred_mm = b0 + b1 * log_chl_median_calib_F,
+
+    # Back-transform and apply bias correction
+    pred_ext_mm = 10^log_pred_mm * bcf_mm
+  )
+
+
+write_csv(monthly_ysi_data, file = "monthly_ysi_chl_filteredmedian_data.csv")
 
 
 
@@ -2623,35 +3935,105 @@ write_csv(monthly_ysi_data, file = "monthly_ysi_data.csv")
 
 
 
-+ Apply mixed model to the cruise ysi data_Non averaged clean data
++ Apply mixed model to the full cruise ysi data
 
 ```{r}
 
+cruz_ysi_full <- cruz_ysi_nonaveraged %>% 
+   filter(!chl_ysi > 100 & !chl_ysi < 0) 
 
+# 1. Extract model coefficients
+model <- chl_median_lme
 
-#transform data
-
-cruz_ysi_nonaveraged$log_chl = log10(cruz_ysi_nonaveraged$chl_ysi)
-
-
-model <- model_mixed_ysi
-coeffs <- fixef(model_mixed_ysi)
+coeffs <- nlme::fixef(model)
 b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed_ysi)
+b1 <- coeffs["log_chl_median_calib_F"]
+sig <- model$sigma
 
+# 2. Bias correction factor
+bcf_mm <- exp((sig^2 / 2) * log(10)^2)
 
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
-
-# 3. Predict for your dataset
-cruise_ysi_data <- cruz_ysi_nonaveraged  %>%
+# 3. Predict extracted chlorophyll for cruise data
+cruise_ysi_data <- cruz_ysi_full %>%
   mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform and add correction term
+    chl_rfu_F = case_when(
+      file_name == "L_CMPDU" ~ -1.6436 + 2.5477 * chl_ysi,
+      file_name %in% c(
+        "L_CMPF",
+        "cruise-ysidata-2023_naphtali",
+        "CR24JUL_ysi"
+      ) ~ chl_ysi,
+      TRUE ~ NA_real_
+    ),
+
+    log_chl_F = if_else(
+      chl_rfu_F > 0,
+      log10(chl_rfu_F),
+      NA_real_
+    ),
+
+    log_pred_mm = b0 + b1 * log_chl_F,
+
+    pred_ext_mm = 10^log_pred_mm * bcf_mm
   )
 
-#write_csv(cruise_ysi_data, file = "cruise_ysi_data.csv")
+write_csv(cruise_ysi_data, file = "cruise_ysi_data_fulldata.csv")
+
+
+```
+
+
+
++   Apply mixed model to the cruise ysi data_filtered data
+
+```{r}
+
+cruz_ysi_data_filtered <- cruz_ysi_nonaveraged %>% 
+  filter(!label  %in% c("very strong", "perfect outlier")) |> 
+  filter(!chl_ysi > 100 & !chl_ysi < 0) |> 
+  group_by(file_name, code) %>%
+  mutate(
+    chl_ysi_median_F = median(chl_ysi, na.rm = TRUE)
+  ) %>%
+  ungroup()
+
+
+# 1. Extract model coefficients
+model <- chl_median_lme
+
+coeffs <- nlme::fixef(model)
+b0 <- coeffs["(Intercept)"]
+b1 <- coeffs["log_chl_median_calib_F"]
+sig <- model$sigma
+
+# 2. Bias correction factor
+bcf_mm <- exp((sig^2 / 2) * log(10)^2)
+
+# 3. Predict extracted chlorophyll for cruise data
+cruise_ysi_data_pred <- cruz_ysi_data_filtered %>%
+  mutate(
+    chl_ysi_median_F = case_when(
+      file_name == "L_CMPDU" ~ -1.6436 + 2.5477 * chl_ysi,
+      file_name %in% c(
+        "L_CMPF",
+        "cruise-ysidata-2023_naphtali",
+        "CR24JUL_ysi"
+      ) ~ chl_ysi,
+      TRUE ~ NA_real_
+    ),
+
+    log_chl_median_F = if_else(
+      chl_ysi_median_F > 0,
+      log10(chl_ysi_median_F),
+      NA_real_
+    ),
+
+    log_pred_mm = b0 + b1 * log_chl_median_F,
+
+    pred_ext_mm = 10^log_pred_mm * bcf_mm
+  )
+
+write_csv(cruise_ysi_data_pred, file = "cruise_ysi_data_filtered_mediandata.csv")
 
 
 ```
@@ -2662,6 +4044,7 @@ cruise_ysi_data <- cruz_ysi_nonaveraged  %>%
 #   **c3 files**
 
 +   2023 cruise
+
 ```{r}
 
 file_paths_csv <- dir("c3_cruise_files", pattern = "*.csv", full.names = TRUE)
@@ -2804,7 +4187,7 @@ c328jun_2023 <- c3_cruise_files_b %>%
     filter(!is.na(code)) %>% 
   mutate(code_clean = str_remove_all(code, " ")) 
 
-#write.csv(c3_2023_clean, file="c3_2023_clean.csv") 
+write_csv(c3_2023_clean, file="c3_cruz_2023_clean.csv") 
 
 
 
@@ -2915,7 +4298,7 @@ ggsave(filename = "plots/c3/2023_plots/filtered_site_data.png", width = 14, heig
 
 
 #labelled outlier or not 
-labeled23 <- classify_data(refdata = c3_2023_clean, 
+labeledJUN23 <- classify_data(refdata = c3_2023_clean, 
                          var_col = "code_clean",
                          outliers = c3_23_outlier_detect)
 
@@ -2951,20 +4334,63 @@ The low value of chl at CHL22 is 97ug/l. It is not removed but still is high eno
 
 Chl at chl4 is also somewhat variable but the values are over all high 
 
-+ Final filtering of points for Jun 2023 cruise
+check chl over date_time in the bucket
+
 
 ```{r}
 
-final_crjun_2023_df <- out_qc_loess23 %>%
+c3_2023_clean %>%
+  mutate(date_time = as.POSIXct(date_time)) %>%
+  ggplot(aes(x = date_time, y = chl)) +
+  geom_line(colour = "steelblue", linewidth = 0.6) +
+  geom_point(colour = "steelblue", size = 1, alpha = 0.6) +
+  facet_wrap(~ code_clean, scales = "free") +
+  theme_bw() +
+  labs(
+    x = "Date and Time",
+    y = "C3 Chlorophyll Fluorescence",
+    title = "C3 Chlorophyll Fluorescence by Site – June 2023"
+  ) +
+  theme(
+    strip.text = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+
+ggsave(file="plots/c3/2023_plots/c3_2023cruz_chlvstime.png", width = 10, height = 12, dpi = 300)
+
+
+
+```
+
+
+
+I think I will just use the intermediate approach here for the c3 instead.
+
+
+Final filtering of points for Jun 2023 cruise: will use the n=3 data from c3_2023_clean
+
+```{r}
+
+final_crjun_2023_df <- c3_2023_clean %>%
   group_by(code_clean, year) %>%
-  slice_max(order_by = chl, n = 3) %>%
+  slice_max(order_by = chl, n = 3, with_ties = FALSE) %>%
+  arrange(date_time, .by_group = TRUE) %>%
   summarise(
     chl = mean(chl, na.rm = TRUE),
     pc = mean(pc, na.rm = TRUE),
     temp = mean(temp, na.rm = TRUE),
     depth = mean(depth, na.rm = TRUE),
-    source_file  = unique(source_file),
-  ) 
+    source_file = first(source_file),
+
+    # All timestamps corresponding to the top 3 readings
+    top3_date_time = list(date_time),
+
+    # Representative timestamp (middle of the 3 selected times)
+    date_time = median(date_time),
+
+    .groups = "drop"
+  )
 
 
 
@@ -3109,7 +4535,7 @@ out_qc_labeled24 <- classify_data(refdata = c3_jul2024_clean,
                                   var_col = "code",
                                 outliers = c3_j24_outlier_detect)
 
-labeled24 <- classify_data(refdata = c3_jul2024_clean, 
+labeledJUL24 <- classify_data(refdata = c3_jul2024_clean, 
                          var_col = "code",
                          outliers = c3_j24_outlier_detect)
 
@@ -3133,7 +4559,7 @@ ggsave(filename = "plots/c3/2024_plots/filtered_site_data.png", width = 14, heig
 
 
 #labelled outlier or not 
-labeled24 <- classify_data(refdata = c3_jul2024_clean, 
+labeledJUL24 <- classify_data(refdata = c3_jul2024_clean, 
                          var_col = "code",
                          outliers = c3_j24_outlier_detect)
 
@@ -3173,32 +4599,27 @@ Notes: CHL21 is problematic... high variation
 
 
 final_crjul_2024_df <- out_qc_loessj24 %>%
-  rename(code_clean = code) %>% 
+  rename(code_clean = code) %>%
   group_by(code_clean, year) %>%
   summarise(
-    chl = mean(chl, na.rm = TRUE),
-    pc = mean(pc, na.rm = TRUE),
-    temp = mean(temp, na.rm = TRUE),
-    depth = mean(depth, na.rm = TRUE),
-    source_file  = unique(source_file),
-  ) 
+chl_mean = mean(chl, na.rm = TRUE),
+chl = median(chl, na.rm = TRUE),
+
+    pc = median(pc, na.rm = TRUE),
+    temp = median(temp, na.rm = TRUE),
+    depth = median(depth, na.rm = TRUE),
+
+    date_time = median(date_time),
+    source_file = first(source_file),
+    .groups = "drop"
+  )
 
 
 
-final_crjul_2024_df2 <- out_qc_loessj24 %>%
-  group_by(code, year) %>%
-  slice_max(order_by = chl, n = 3) %>%
-  summarise(
-    chl = mean(chl, na.rm = TRUE),
-    pc = mean(pc, na.rm = TRUE),
-    temp = mean(temp, na.rm = TRUE),
-    depth = mean(depth, na.rm = TRUE),
-    source_file  = unique(source_file),
-  ) 
-
-
-
-
+final_crjul_2024_df %>%
+  select(code_clean, chl, chl_mean) %>%
+  mutate(difference = chl_mean - chl) %>%
+  arrange(desc(abs(difference)))
 
 ```
 
@@ -3288,6 +4709,7 @@ ggsave(file="plots/c3/2024_plots/c3_2024NOVcruz_site_freq_distribution.png", wid
 + Removing outliers from Nov cruise data
 
 ```{r}
+
 c3_n24_outlier_detect <- multidetect(data = c3_nov2024_clean, 
                                 var = "chl", 
                                 var_col = "code",
@@ -3387,17 +4809,21 @@ CHL21 is also very problematic here
 
 ```{r}
 
-
 final_crnov_2024_df <- out_qc_loessN24 %>%
-  rename(code_clean = code) %>% 
+  rename(code_clean = code) %>%
   group_by(code_clean, year) %>%
   summarise(
-    chl = mean(chl, na.rm = TRUE),
-    pc = mean(pc, na.rm = TRUE),
-    temp = mean(temp, na.rm = TRUE),
-    depth = mean(depth, na.rm = TRUE),
-    source_file  = unique(source_file),
-  ) 
+    chl_mean = mean(chl, na.rm = TRUE),
+chl = median(chl, na.rm = TRUE),
+
+    pc = median(pc, na.rm = TRUE),
+    temp = median(temp, na.rm = TRUE),
+    depth = median(depth, na.rm = TRUE),
+
+    date_time = median(date_time),
+    source_file = first(source_file),
+    .groups = "drop"
+  )
 
 
 ```
@@ -3591,16 +5017,21 @@ ggsave(file="plots/2025_plots/loessfilter_siteAPR_freq_distribution.png", width 
 ```{r}
 
 
-final_crapr_2025_df <- out_qc_loessAPR25 %>% 
-  rename(code_clean = code) %>% 
+final_crapr_2025_df <- out_qc_loessAPR25 %>%
+  rename(code_clean = code) %>%
   group_by(code_clean, year) %>%
   summarise(
-    chl = mean(chl, na.rm = TRUE),
-    pc = mean(pc, na.rm = TRUE),
-    temp = mean(temp, na.rm = TRUE),
-    depth = mean(depth, na.rm = TRUE),
-    source_file  = unique(source_file),
-  ) 
+    chl_mean = mean(chl, na.rm = TRUE),
+   chl = median(chl, na.rm = TRUE),
+
+    pc = median(pc, na.rm = TRUE),
+    temp = median(temp, na.rm = TRUE),
+    depth = median(depth, na.rm = TRUE),
+
+   date_time = median(date_time),
+    source_file = first(source_file),
+    .groups = "drop"
+  )
 
 
 ```
@@ -3800,16 +5231,27 @@ ggsave(file="plots/2025_plots/c3_2025_loessfilter_sitesJUN_freq_distribution.png
 ```{r}
 
 
-final_crjun_2025_df <- out_qc_loessJUN25 %>% 
-  rename(code_clean = code) %>% 
+final_crjul_2025_df <- out_qc_loessJUN25 %>%
+  rename(code_clean = code) %>%
   group_by(code_clean, year) %>%
   summarise(
-    chl = mean(chl, na.rm = TRUE),
-    pc = mean(pc, na.rm = TRUE),
-    temp = mean(temp, na.rm = TRUE),
-    depth = mean(depth, na.rm = TRUE),
-    source_file  = unique(source_file),
-  ) 
+    chl_mean = mean(chl, na.rm = TRUE),
+    chl = median(chl, na.rm = TRUE),
+
+    pc = median(pc, na.rm = TRUE),
+    temp = median(temp, na.rm = TRUE),
+    depth = median(depth, na.rm = TRUE),
+
+    date_time = median(date_time),
+    source_file = first(source_file),
+    .groups = "drop"
+  )
+
+final_crjul_2025_df %>%
+  select(code_clean, chl, chl_mean) %>%
+  mutate(difference = chl_mean - chl) %>%
+  arrange(desc(abs(difference)))
+
 
 ```
 
@@ -3819,7 +5261,7 @@ final_crjun_2025_df <- out_qc_loessJUN25 %>%
 
 ```{r}
 
-c3_cruises_data <- bind_rows(final_crjun_2023_df, final_crjul_2024_df, final_crnov_2024_df,    final_crapr_2025_df, final_crjun_2025_df) %>% 
+c3_cruises_data_filtered <- bind_rows(final_crjun_2023_df, final_crjul_2024_df, final_crnov_2024_df,    final_crapr_2025_df, final_crjul_2025_df) %>% 
   arrange(source_file) %>% 
   mutate(source_file = str_remove(source_file, "\\.csv$")) %>% 
   mutate(code_clean = str_trim(code_clean),          # Removes hidden spaces
@@ -3830,9 +5272,13 @@ c3_cruises_data <- bind_rows(final_crjun_2023_df, final_crjul_2024_df, final_crn
 
 #Join the dataset with unaveraged metrics
 
-c3_cruises_data_nonaveraged <- bind_rows (labeled23, labeled24, labeledN24, labeledAPR25, labeledJUN25)
+c3_cruises_data_nonaveraged <- bind_rows (labeledJUN23, labeledJUL24, labeledN24, labeledAPR25, labeledJUN25)
 
 
+#cleaned cruize datasets 
+
+
+clean_c3_cruises_data_nonaveraged <- bind_rows (out_qc_loess23,out_qc_loessj24,out_qc_loessN24, out_qc_loessAPR25, out_qc_loessJUN25)
 
 
 
@@ -3885,7 +5331,7 @@ arrange(code_clean)
 ```{r}
 
 
-c3_calib_data <- full_join(c3_extchl_files, c3_cruises_data, by = c("code_clean", "source_file"))%>% 
+c3_calib_data <- full_join(c3_extchl_files, c3_cruises_data_filtered, by = c("code_clean", "source_file"))%>% 
   mutate(
     source_file_clean = ifelse(
       source_file %in% c("c3_CR_27_June_2023", "Turner_C3_28_June2023_cruise"),
@@ -3894,13 +5340,26 @@ c3_calib_data <- full_join(c3_extchl_files, c3_cruises_data, by = c("code_clean"
     )
   ) 
 
+#####Non-averaged dataset#############################################
+
+c3_full_data <- full_join(c3_extchl_files, clean_c3_cruises_data_nonaveraged, by = c("code_clean", "source_file"))%>% 
+  mutate(
+    source_file_clean = ifelse(
+      source_file %in% c("c3_CR_27_June_2023", "Turner_C3_28_June2023_cruise"),
+      "cruise-c3data-2023",
+      source_file
+    )
+  ) 
+
+#corrected_file
+
+c3_full_data <- readr::read_csv(
+  "C:/Users/an433/OneDrive - Cornell University/Pictures/Updated_sonde_data_analyses_2026/CRUISE_DATA/exported_files/c3_full_data_corrected.csv"
+)
+
+######################################################
+
  
-
-# Find codes in chl that ARE NOT in ext_chl
-mismatches <- anti_join(c3_calib_data, c3_extchl_files, by = "code_clean")
-
-unique(mismatches$source_file_clean)
-
 
 c3_calib_data_clean <- c3_calib_data %>% 
     filter(!is.na(ext_chl), !is.na(chl)) %>% 
@@ -4600,7 +6059,7 @@ print(vif_results)
 
 #check residuals normality..etc
 par(mfrow = c(2, 2))
-plot(model_2)
+plot(model_ancova)
 
 ```
 
@@ -4868,7 +6327,7 @@ ggsave(file="plots/CALIBc3/plot_av_predictedvsobs_extchl_regression.png", width 
 ```
 
 *Notes
-sigma^2 in your R output is calculated based on log10 steps."
+sigma^2 in R output is calculated based on log10 steps."
 exp expects "natural log" steps.
 The (log(10)^2) (which is about 5.3) acts as the translator between the two.
 If you don't include that your correction will be about 5 times smaller than it should be!
@@ -4893,7 +6352,7 @@ original_values <- c(
 
 c3_model_data$source_file_clean <- relevel(
   factor(c3_model_data$source_file_clean), 
-    ref = "November 2024" 
+    ref = "c3_CR_NOV2024" 
 )
 
 
@@ -4943,6 +6402,7 @@ c3_model_data <- c3_model_data %>%
 
 
 ```
+
 
 + Plot all the predicted values by the various models
 
@@ -5269,12 +6729,244 @@ At low chl (less than median chl), `r median_chl`, the RMSE is lower while at hi
 
 
 
+# LMM Model re-do with chl median vs means of c3_calib_data_clean
+
+```{r}
+
+
+
+c3_calib_data_clean %>%
+  group_by(source_file) %>%
+  summarise(
+    n = n(),
+    mean_chl = mean(chl, na.rm = TRUE),
+    mean_chl_mean = mean(chl_mean, na.rm = TRUE),
+    max_difference = max(abs(chl - chl_mean), na.rm = TRUE),
+    .groups = "drop"
+  )
+
+
+
+c3_model_data_2 <- c3_calib_data_clean %>%
+  mutate(
+    chl_median_calib = chl,
+    chl_mean_calib = coalesce(chl_mean, chl),
+
+    log_ext_chl = log10(ext_chl),
+    log_chl_mean_calib = log10(chl_mean_calib),
+    log_chl_median_calib = log10(chl_median_calib),
+
+    date_time = as.POSIXct(date_time),
+    source_file = factor(source_file)
+  ) %>%
+  filter(
+    is.finite(log_ext_chl),
+    is.finite(log_chl_mean_calib),
+    is.finite(log_chl_median_calib),
+    !is.na(date_time),
+    !is.na(source_file)
+  ) %>%
+  arrange(source_file, date_time) %>%
+  group_by(source_file) %>%
+  mutate(
+    time_hours = as.numeric(
+      difftime(date_time, min(date_time), units = "hours")
+    )
+  ) %>%
+  ungroup()
+
+
+#Fit the 4 models
+
+# Mean: cruise random intercept
+c3_mean_lme <- lme(
+  fixed = log_ext_chl ~ log_chl_mean_calib,
+  random = ~1 | source_file,
+  data = c3_model_data_2,
+  method = "ML"
+)
+
+# Mean: cruise random intercept + temporal autocorrelation
+c3_mean_car1 <- lme(
+  fixed = log_ext_chl ~ log_chl_mean_calib,
+  random = ~1 | source_file,
+  correlation = corCAR1(form = ~time_hours | source_file),
+  data = c3_model_data_2,
+  method = "ML"
+)
+
+# Median: cruise random intercept
+c3_median_lme <- lme(
+  fixed = log_ext_chl ~ log_chl_median_calib,
+  random = ~1 | source_file,
+  data = c3_model_data_2,
+  method = "ML"
+)
+
+# Median: cruise random intercept + temporal autocorrelation
+c3_median_car1 <- lme(
+  fixed = log_ext_chl ~ log_chl_median_calib,
+  random = ~1 | source_file,
+  correlation = corCAR1(form = ~time_hours | source_file),
+  data = c3_model_data_2,
+  method = "ML"
+)
+
+
+#Compare model performance
+
+AIC(
+  c3_mean_lme,
+  c3_mean_car1,
+  c3_median_lme,
+  c3_median_car1
+)
+
+#Inspect fitted models
+
+summary(c3_mean_lme)
+summary(c3_median_lme)
+
+summary(c3_mean_car1)
+summary(c3_median_car1)
+
+
+```
+
+\[\log_{10}(\mathrm{Chl}_{ext}) = 0.3099 + 0.5310\log_{10}(\mathrm{Chl}_{C3,mean})\]
+
+
+
+leave-one-cruise-out cross-validation (LOCO-CV)
+
+```{r}
+
+#create cruise identifiers
+
+library(dplyr)
+library(purrr)
+library(tidyr)
+library(nlme)
+library(ggplot2)
+
+c3_model_data_2 <- c3_model_data_2 %>%
+  mutate(
+    cruise = case_when(
+      source_file %in% c(
+        "c3_CR_27_June_2023",
+        "Turner_C3_28_June2023_cruise"
+      ) ~ "Jun_2023",
+
+      source_file == "c3_CR_24JUL2024" ~ "Jul_2024",
+      source_file == "c3_CR_NOV2024" ~ "Nov_2024",
+      source_file == "c3_CR_APR2025" ~ "Apr_2025",
+      source_file == "c3_CR_JUN2025" ~ "Jun_2025",
+
+      TRUE ~ NA_character_
+    )
+  )
+
+# Check cruise sample sizes
+c3_model_data_2 %>%
+  count(cruise, source_file)
+
+
+#LOOCV
+
+loco_c3 <- function(data, predictor) {
+
+  cruises <- unique(data$cruise)
+
+  map_dfr(cruises, function(held_out) {
+
+    train <- data %>%
+      filter(cruise != held_out)
+
+    test <- data %>%
+      filter(cruise == held_out)
+
+    formula_cv <- as.formula(
+      paste("log_ext_chl ~", predictor)
+    )
+
+    model_cv <- nlme::lme(
+      fixed = formula_cv,
+      random = ~1 | source_file,
+      data = train,
+      method = "ML"
+    )
+
+    # Population-level prediction for unseen cruises
+    log_pred <- predict(
+      model_cv,
+      newdata = test,
+      level = 0
+    )
+
+    # Bias correction using training residual variance
+    bcf <- exp(
+      (model_cv$sigma^2 / 2) * log(10)^2
+    )
+
+    test %>%
+      mutate(
+        held_out_cruise = held_out,
+        log_pred = as.numeric(log_pred),
+        pred_ext_chl = 10^log_pred * bcf,
+        residual = pred_ext_chl - ext_chl
+      )
+  })
+}
+
+# Mean model
+c3_loco_mean <- loco_c3(
+  c3_model_data_2,
+  "log_chl_mean_calib"
+)
+
+# Median model
+c3_loco_median <- loco_c3(
+  c3_model_data_2,
+  "log_chl_median_calib"
+)
+
+
+
+#Check performance
+
+c3_loco_summary <- bind_rows(
+  c3_loco_mean %>% mutate(model = "Mean"),
+  c3_loco_median %>% mutate(model = "Median")
+) %>%
+  group_by(model) %>%
+  summarise(
+    n = n(),
+
+    RMSE = sqrt(mean(residual^2)),
+    MAE = mean(abs(residual)),
+    Bias = mean(residual),
+
+    R2 = 1 - sum(residual^2) /
+      sum((ext_chl - mean(ext_chl))^2),
+
+    .groups = "drop"
+  )
+
+c3_loco_summary
+
+
+```
+
+
+
+
+
 + Apply to long term c3 data series
 
 
 #   Loading longterm data series for model testing and calibration
 
-+   c3 data
++   c3 monthly data
 
 ```{r}
 
@@ -5401,6 +7093,7 @@ for (m in mmyy_levels_raw) {
 +   remove outliers
 
 ```{r}
+
 c3_dg_outlier_detect <- multidetect(data = c3_dunga_files_clean, 
                                 var = "chl", 
                                 var_col = "mmyy",
@@ -5474,7 +7167,7 @@ labeleddgc3 <- classify_data(refdata = c3_dunga_files_clean,
 ##Final cleaning of cleaned dataset
 
 weird_chl <- out_qc_loessdgc3 %>% 
-  filter(chl < 1)
+  filter(chl < 0)
 
 
 
@@ -5679,32 +7372,40 @@ for (m in mmyy_levels) {
 
 #check range before applying
 
-range(c3_model_data$chl)
-range(wierd_dg$chl)
+range(c3_model_data_2$chl)
+range(final_dg$chl)
 
-#log transform chl
+# 1. Select the C3 mean calibration model
+model_mixed <- c3_mean_lme
 
-wierd_dg$log_chl <- log10(wierd_dg$chl)
-
-
-# 1. Extract Fixed Effects and Sigma
-coeffs <- fixef(model_mixed)
-b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
-sig <- sigma(model_mixed)
-
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
-
-# 3. Predict for your dataset
-wierd_dg <- wierd_dg %>%
+# 2. Log-transform Dunga C3 chlorophyll fluorescence
+final_dg <- final_dg %>%
   mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
+    log_chl_mean_calib = if_else(
+      chl > 0,
+      log10(chl),
+      NA_real_
+    )
   )
 
+# 3. Extract fixed effects and residual SD
+coeffs <- nlme::fixef(model_mixed)
 
-write_csv(wierd_dg, file = "Corrected_Dunga_c3_chlorophyll.csv")
+b0 <- unname(coeffs["(Intercept)"])
+b1 <- unname(coeffs["log_chl_mean_calib"])
+sig <- sigma(model_mixed)
+
+# 4. Calculate bias correction factor
+bcf_mm <- exp((sig^2 / 2) * log(10)^2)
+
+# 5. Predict extracted chlorophyll for Dunga
+final_dg <- final_dg %>%
+  mutate(
+    log_pred_mm = b0 + b1 * log_chl_mean_calib,
+    pred_ext_mm = 10^log_pred_mm * bcf_mm
+  )
+
+write_csv(final_dg, file = "Corrected_Dunga_c3_chlorophyll.csv")
 
 
 
@@ -5851,29 +7552,44 @@ ggsave(file="plots/c3/expts24_plot.png", width = 16, height = 10, dpi = 300)
 #Get the non-averaged data joined first = c3_cruises_data_nonaveraged
 
 
-#log transform chl
+library(dplyr)
+library(nlme)
 
-c3_cruises_data_nonaveraged$log_chl <- log10(c3_cruises_data_nonaveraged$chl)
+# 1. Select our final C3 calibration model
+model_mixed <- c3_mean_lme
 
+# 2. Prepare the fluorescence predictor
+c3_full_data <- c3_full_data %>%
+  mutate(
+    log_chl_mean_calib = if_else(
+      chl > 0,
+      log10(chl),
+      NA_real_
+    )
+  )
 
-# 1. Extract Fixed Effects and Sigma
+# 3. Extract fixed effects and residual SD
+
 coeffs <- fixef(model_mixed)
-b0 <- coeffs["(Intercept)"]
-b1 <- coeffs["log_chl"]
+
+b0 <- unname(coeffs["(Intercept)"])
+b1 <- unname(coeffs["log_chl_mean_calib"])
+
 sig <- sigma(model_mixed)
 
-# 2. Calculate Bias Correction Factor (BCF)
-bcf_mm <- exp((sig^2 / 2) * (log(10)^2))
+# 4. Calculate bias correction factor
+bcf_mm <- exp((sig^2 / 2) * log(10)^2)
 
-# 3. Predict for your dataset
-c3_cruises_data_nonaveraged <- c3_cruises_data_nonaveraged %>%
+# 5. Predict extracted chlorophyll
+c3_full_data <- c3_full_data %>%
   mutate(
-    log_pred_mm   = b0 + (b1 * log_chl),  #predict data using the model
-    pred_ext_mm = (10^log_pred_mm) * bcf_mm   #back transform
+    log_pred_mm = b0 + b1 * log_chl_mean_calib,
+    pred_ext_mm = 10^log_pred_mm * bcf_mm
   )
 
 
-#write_csv(c3_cruises_data_nonaveraged, file = "Corrected_cruise_c3_chlorophyll.csv")
+
+write_csv(c3_full_data, file = "Corrected_cruise_c3_chlorophyll.csv")
 
 
 
@@ -5886,7 +7602,7 @@ Plot raw vs predicted
 ```{r}
 
 
-data_long <- c3_cruises_data_nonaveraged %>%
+data_long <- c3_full_data %>%
   mutate(
     month = as.numeric(month),
     year  = as.factor(year)
@@ -5931,6 +7647,3050 @@ ggplot(data_long, aes(x = month, y = chl, color = type, group = type)) +
   )
 
 ggsave(file="plots/c3/DG_plots/av_predictedvsobs_chl.png", width = 16, height = 10, dpi = 300)
+
+
+
+```
+
+exporting files
+
+```{r}
+
+library(readr)
+
+# Define output folder
+output_dir <- paste0(
+  "C:/Users/an433/OneDrive - Cornell University/Pictures/",
+  "Updated_sonde_data_analyses_2026/CRUISE_DATA/exported_files"
+)
+
+# Create folder if it doesn't exist
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Export both datasets
+#YSI
+write_csv(out_qc_loess24, file.path(output_dir, "out_qc_loess24.csv"))
+write_csv(out_qc_loess23, file.path(output_dir, "out_qc_loess23.csv"))
+write_csv(cr_jul23_merge_full, file.path(output_dir, "cr_jul23_merge_full.csv"))
+write_csv(cr_jul24_merge_full, file.path(output_dir, "cr_jul24_merge_full.csv"))
+
+#C3_data
+write_csv(c3_full_data, file.path(output_dir, "c3_full_data.csv"))
+
+```
+
+
+**A model between ysi and c3?**
+
+  + create dataset for cruises
+  
+```{r}
+
+library(dplyr)
+library(lubridate)
+library(ggplot2)
+
+#C3 averaged/median data
+
+c3_harm <- c3_cruises_data_filtered %>%
+  transmute(
+    code = as.character(code_clean),
+    date = as.Date(date_time),
+    year,
+    source_c3 = source_file,
+
+    chl_c3_median = chl,
+    chl_c3_mean = coalesce(chl_mean, chl)
+  )
+
+
+# YSI data
+
+ysi_harm <- ysi_field_data %>%
+  filter(year(as.Date(date_time)) %in% c(2023, 2024)) %>%
+  transmute(
+    code = as.character(code),
+    date = as.Date(date_time),
+    source_ysi = file_name,
+    chl_ysi_mean = chl_ysi,
+    chl_ysi_median = chl_ysi_median
+  )
+
+
+
+#join paired observations
+
+c3_harm %>%
+  count(code, date) %>%
+  filter(n > 1)
+
+ysi_harm %>%
+  count(code, date) %>%
+  filter(n > 1)
+
+#Rejoin
+
+ysi_c3_harm <- inner_join(
+  ysi_harm,
+  c3_harm,
+  by = c("code", "date"),
+  relationship = "one-to-one"
+) |> mutate(
+    cruise = case_when(
+      year == 2023 ~ "Jun_2023",
+      year == 2024 ~ "Jul_2024",
+      TRUE ~ NA_character_
+    ),
+    cruise = factor(
+      cruise,
+      levels = c("Jun_2023", "Jul_2024")
+    )
+  ) |>  mutate(
+    chl_ysi_calib = if_else(
+      cruise == "Jun_2023",
+      chl_ysi_mean,
+      chl_ysi_median
+    ),
+
+    chl_c3_calib = if_else(
+      cruise == "Jun_2023",
+      chl_c3_median,
+      chl_c3_mean
+    )
+  )
+
+
+
+ysi_c3_harm %>%
+  select(
+    code, date, cruise,
+    chl_ysi_mean,
+    chl_ysi_median,
+    chl_ysi_calib,
+    chl_c3_calib
+  ) 
+
+
+
+```
+
+Here, YSI uses the F sensor fluorescence, while C3 uses the mean fluorescence corresponding to our selected calibration model. For June 2023, coalesce() retains the top-three mean.
+
++ Plot the rship
+
+```{r}
+
+ggplot(
+  ysi_c3_harm,
+  aes(
+    x = chl_ysi_median,
+    y = chl_c3_median,
+    colour = cruise
+  )
+) +
+  geom_point(size = 2.5, alpha = 0.8) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "black"
+  ) +
+  geom_abline(
+    slope = 1,
+    intercept = 0,
+    linetype = "dashed"
+  ) +
+  theme_bw() +
+  labs(
+    x = "YSI chlorophyll fluorescence (F scale)",
+    y = "C3 chlorophyll fluorescence",
+    colour = "Cruise",
+    title = "YSI–C3 chlorophyll fluorescence harmonization"
+  )
+
+#Inspect error readings >> BG!3 and CHL18 in July 2024. I am excluding them from further analysis since they are sensor errors
+
+ysi_c3_harm %>%
+  filter(chl_ysi_calib > 100) %>%
+  select(
+    code, date, cruise,
+    chl_ysi_calib, chl_c3_calib,
+    source_ysi, source_c3
+  )
+
+
+
+
+```
+
+Create filtered dataset
+
+```{r}
+
+ysi_c3_harm_clean <- ysi_c3_harm %>%
+  filter(
+    !is.na(chl_ysi_calib),
+    !is.na(chl_c3_calib),
+    chl_ysi_calib <= 100
+  )
+
+
+ggplot(
+  ysi_c3_harm_clean,
+  aes(
+    x = chl_ysi_median,
+    y = chl_c3_median,
+    colour = cruise
+  )
+) +
+  geom_point(size = 2.5, alpha = 0.8) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "black"
+  ) +
+  geom_abline(
+    slope = 1,
+    intercept = 0,
+    linetype = "dashed"
+  ) +
+  theme_bw() +
+  labs(
+    x = "YSI chlorophyll fluorescence (F scale)",
+    y = "C3 chlorophyll fluorescence",
+    colour = "Cruise",
+    title = "YSI–C3 chlorophyll fluorescence harmonization"
+  )
+
+
+```
+
+diagnostics
+
+```{r}
+
+ysi_field_data %>%
+  filter(year(as.Date(date_time)) %in% c(2023, 2024)) %>%
+  summarise(
+    n = n(),
+    max_mean = max(chl_ysi, na.rm = TRUE),
+    max_median = max(chl_ysi_median, na.rm = TRUE),
+    n_above_20_mean = sum(chl_ysi > 20, na.rm = TRUE),
+    n_above_20_median = sum(chl_ysi_median > 20, na.rm = TRUE)
+  )
+
+ysi_c3_harm_clean %>%
+  group_by(cruise) %>%
+  summarise(
+    n = n(),
+    max_calib = max(chl_ysi_calib, na.rm = TRUE),
+    n_above_20 = sum(chl_ysi_calib > 20, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+
+ysi_c3_harm %>%
+  filter(chl_ysi_mean > 20 | chl_ysi_median > 20) %>%
+  select(
+    code, date, cruise,
+    chl_ysi_mean,
+    chl_ysi_median,
+    chl_ysi_calib,
+    chl_c3_calib
+  ) %>%
+  arrange(desc(chl_ysi_mean))
+
+ysi_harm %>%
+  anti_join(
+    c3_harm,
+    by = c("code", "date")
+  ) %>%
+  filter(chl_ysi_mean > 20 | chl_ysi_median > 20) %>%
+  arrange(desc(chl_ysi_mean))
+
+
+
+```
+
+
+
++ Initial linear model
+
+```{r}
+
+ysi_c3_lm <- lm(
+  chl_c3_calib ~ chl_ysi_calib,
+  data = ysi_c3_harm_clean
+)
+
+summary(ysi_c3_lm)
+
+
+
+#Examine the influence of individual observations
+
+ysi_c3_diagnostics <- ysi_c3_harm_clean %>%
+  mutate(
+    fitted = fitted(ysi_c3_lm),
+    residual = residuals(ysi_c3_lm),
+    cooks_d = cooks.distance(ysi_c3_lm),
+    leverage = hatvalues(ysi_c3_lm)
+  )
+
+ysi_c3_diagnostics %>%
+  arrange(desc(cooks_d)) %>%
+  select(
+    code, date, source_c3,
+    chl_ysi_median, chl_c3_median,
+    residual, cooks_d, leverage
+  ) %>%
+  head(10)
+
+# rship with or without the high obs
+
+ysi_c3_lm_sensitivity <- lm(
+  chl_c3_median ~ chl_ysi_median,
+  data = ysi_c3_harm_clean %>%
+    filter(chl_ysi_median < max(chl_ysi_median, na.rm = TRUE))
+)
+
+bind_rows(
+  tibble(
+    model = "All observations",
+    intercept = coef(ysi_c3_lm)[1],
+    slope = coef(ysi_c3_lm)[2],
+    R2 = summary(ysi_c3_lm)$r.squared
+  ),
+  tibble(
+    model = "Without highest YSI observation",
+    intercept = coef(ysi_c3_lm_sensitivity)[1],
+    slope = coef(ysi_c3_lm_sensitivity)[2],
+    R2 = summary(ysi_c3_lm_sensitivity)$r.squared
+  )
+)
+
+```
+
+Compare the models by cruise
+
+```{r}
+
+ysi_c3_by_cruise <- ysi_c3_harm_clean %>%
+  group_by(cruise) %>%
+  group_modify(~ {
+    m <- lm(chl_c3_calib ~ chl_ysi_calib, data = .x)
+
+    tibble(
+      n = nobs(m),
+      intercept = unname(coef(m)[1]),
+      slope = unname(coef(m)[2]),
+      r_squared = summary(m)$r.squared,
+      rmse = sqrt(mean(residuals(m)^2))
+    )
+  })
+
+ysi_c3_by_cruise
+
+
+#visualize
+
+#create equation on the plot
+ysi_c3_by_cruise <- ysi_c3_by_cruise %>%
+  mutate(
+    equation = sprintf(
+      "y = %.2fx %+.2f\nR² = %.3f",
+      slope, intercept, r_squared
+    ),
+    x_pos = 2,
+    y_pos = if_else(
+      cruise == "Jun_2023", 205, 170
+    ))
+
+ggplot(
+  ysi_c3_harm_clean,
+  aes(x = chl_ysi_calib,
+      y = chl_c3_calib,
+      colour = cruise)
+) +
+  geom_point(size = 3) +
+  geom_smooth(method = "lm", se = TRUE) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  geom_text(
+    data = ysi_c3_by_cruise,
+    aes(
+      x = x_pos,
+      y = y_pos,
+      label = equation,
+      colour = cruise
+    ),
+    inherit.aes = FALSE,
+    hjust = 0,
+    size = 4,
+    show.legend = FALSE
+  ) +
+  labs(
+    title = "YSI–C3 chlorophyll fluorescence harmonization",
+    x = "YSI chlorophyll fluorescence (F scale)",
+    y = "C3 chlorophyll fluorescence",
+    colour = "Cruise"
+  ) +
+  theme_bw(base_size = 15)
+
+ggsave("plots/YIS-C3_calib/ysi_c3 rship.png", height = 8, width = 10, dpi=300)
+
+```
+
+
+**The equations**
+Cruise	Regression equation	R²
+June 2023	C3 = 4.203 × YSI − 3.402	0.878
+July 2024	C3 = 3.705 × YSI − 3.439	0.931
+
+An interesting finding: The intercepts are nearly identical (−3.40 versus −3.44), and the slopes are reasonably close (4.20 versus 3.71).
+
+Compare OLS, LMM with cruise as a fixed effect, or random effect
+
+```{r}
+
+library(nlme)
+
+# Model 1: Ordinary linear regression
+ysi_c3_lm <- lm(
+  chl_c3_calib ~ chl_ysi_calib,
+  data = ysi_c3_harm_clean
+)
+
+# Model 2: Cruise as a fixed effect
+ysi_c3_cruise <- gls(
+  chl_c3_calib ~ chl_ysi_calib + cruise,
+  data = ysi_c3_harm_clean,
+  method = "ML"
+)
+
+# Model 3: Random intercept by cruise
+ysi_c3_lme <- lme(
+  fixed = chl_c3_calib ~ chl_ysi_calib,
+  random = ~ 1 | cruise,
+  data = ysi_c3_harm_clean,
+  method = "ML"
+)
+
+
+#Model 4: The June 2023 model has much greater residual variability than July 2024. Let's see whether allowing different residual variances improves the fit
+
+ysi_c3_gls_var <- nlme::gls(
+  chl_c3_calib ~ chl_ysi_calib,
+  data = ysi_c3_harm_clean,
+  weights = nlme::varIdent(form = ~ 1 | cruise),
+  method = "ML"
+)
+
+
+AIC(
+  ysi_c3_lm,
+  ysi_c3_cruise,
+  ysi_c3_lme,
+  ysi_c3_gls_var
+)
+
+summary(ysi_c3_gls_var)
+
+```
+  + Examine residual diagnostics
+
+```{r}
+library(ggplot2)
+library(dplyr)
+
+ysi_c3_diagnostics <- ysi_c3_harm_clean %>%
+  mutate(
+    fitted = fitted(ysi_c3_lm),
+    residual = residuals(ysi_c3_lm),
+    std_residual = rstandard(ysi_c3_lm)
+  )
+
+```
+
+  + Normality and others
+
+```{r}
+
+ggplot(ysi_c3_diagnostics, aes(sample = std_residual)) +
+  stat_qq(size = 2) +
+  stat_qq_line(colour = "red") +
+  labs(
+    title = "Normal Q-Q plot",
+    x = "Theoretical quantiles",
+    y = "Standardized residuals"
+  ) +
+  theme_bw()
+
+
+
+
+```
+
+Log transformations
+
+```{r}
+
+ysi_c3_harm_clean <- ysi_c3_harm_clean %>%
+  mutate(
+    log_chl_ysi = if_else(
+      chl_ysi_calib > 0,
+      log10(chl_ysi_calib),
+      NA_real_
+    ),
+    log_chl_c3 = if_else(
+      chl_c3_calib > 0,
+      log10(chl_c3_calib),
+      NA_real_
+    )
+  )
+
+
+ysi_c3_log_lm <- lm(
+  log_chl_c3 ~ log_chl_ysi,
+  data = ysi_c3_harm_clean
+)
+
+summary(ysi_c3_log_lm)
+
+par(mfrow = c(2, 2))
+plot(ysi_c3_log_lm)
+par(mfrow = c(1, 1))
+
+shapiro.test(residuals(ysi_c3_log_lm))
+
+
+
+```
+The shapiro test has no strong eveidence against normality. Because p is greater than 0.05, we do not reject the null hypothesis of normally distributed residuals.
+
+Does cruise still matter after transformation
+
+```{r}
+
+# Pooled log-log model
+ysi_c3_log_lm <- lm(
+  log_chl_c3 ~ log_chl_ysi,
+  data = ysi_c3_harm_clean
+)
+
+# Cruise as a fixed effect
+ysi_c3_log_cruise <- lm(
+  log_chl_c3 ~ log_chl_ysi + cruise,
+  data = ysi_c3_harm_clean
+)
+
+# Different slopes by cruise
+ysi_c3_log_interaction <- lm(
+  log_chl_c3 ~ log_chl_ysi * cruise,
+  data = ysi_c3_harm_clean
+)
+
+AIC(
+  ysi_c3_log_lm,
+  ysi_c3_log_cruise,
+  ysi_c3_log_interaction
+)
+
+anova(
+  ysi_c3_log_lm,
+  ysi_c3_log_cruise,
+  ysi_c3_log_interaction
+)
+
+
+summary(ysi_c3_log_lm)
+summary(ysi_c3_log_cruise)
+
+coef(ysi_c3_log_lm)
+coef(ysi_c3_log_cruise)
+
+```
+
+LEt's fit cruise models separately
+
+```{r}
+
+
+# June 2023
+ysi_c3_log_2023 <- lm(
+  log_chl_c3 ~ log_chl_ysi,
+  data = ysi_c3_harm_clean %>%
+    filter(cruise == "Jun_2023")
+)
+
+# July 2024
+ysi_c3_log_2024 <- lm(
+  log_chl_c3 ~ log_chl_ysi,
+  data = ysi_c3_harm_clean %>%
+    filter(cruise == "Jul_2024")
+)
+
+# Both cruises, with cruise as a fixed effect
+ysi_c3_log_cruise <- lm(
+  log_chl_c3 ~ log_chl_ysi + cruise,
+  data = ysi_c3_harm_clean
+)
+
+
+# Both cruises, with cruise as a random effect. lmm
+
+ysi_c3_log_lme <- nlme::lme(
+  fixed = log_chl_c3 ~ log_chl_ysi,
+  random = ~ 1 | cruise,
+  data = ysi_c3_harm_clean,
+  method = "ML"
+)
+
+
+summary(ysi_c3_log_2023)
+summary(ysi_c3_log_2024)
+summary(ysi_c3_log_cruise)
+summary(ysi_c3_log_lme)
+
+#Compare coefficients and model performance
+
+library(dplyr)
+library(purrr)
+library(tibble)
+
+models <- list(
+  Jun_2023 = ysi_c3_log_2023,
+  Jul_2024 = ysi_c3_log_2024,
+  Pooled_cruise = ysi_c3_log_cruise
+)
+
+model_comparison <- imap_dfr(models, function(m, name) {
+  tibble(
+    model = name,
+    n = nobs(m),
+    intercept = unname(coef(m)[1]),
+    slope = unname(coef(m)["log_chl_ysi"]),
+    R2 = summary(m)$r.squared,
+    residual_SE = sigma(m),
+    AIC = AIC(m)
+  )
+})
+
+model_comparison
+
+AIC(
+  ysi_c3_log_2023,
+  ysi_c3_log_2024,
+  ysi_c3_log_lm,
+  ysi_c3_log_cruise,
+  ysi_c3_log_lme
+)
+
+
+#Compare the regression lines visually
+
+ggplot(
+  ysi_c3_harm_clean,
+  aes(
+    x = log_chl_ysi,
+    y = log_chl_c3,
+    colour = cruise
+  )
+) +
+  geom_point(size = 3, alpha = 0.8) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE
+  ) +
+  labs(
+    title = "YSI–C3 log–log calibration by cruise",
+    x = "log10(YSI F chlorophyll fluorescence)",
+    y = "log10(C3 chlorophyll fluorescence)",
+    colour = "Cruise"
+  ) +
+  theme_bw()
+
+
+
+ggsave("plots/YIS-C3_calib/ysi_c3_log_log_rship.png", height = 8, width = 10, dpi=300)
+
+
+```
+
+Treat cruise as a fixed effect: This model estimates a separate intercept for each cruise while assuming a common slope. This gives:
+- June 2023: Intercept = 0.5009
+- July 2024: Intercept = 0.3842
+- Common slope: 1.0741
+The model estimates the difference between these two particular cruises directly.
+
+Treat cruise as a random effect:Here, we assume that each cruise has its own intercept, but that these intercepts vary around a common population-level intercept.the model estimates how much intercepts vary between cruises.
+
+
+Pooled log-log model: \[
+\log_{10}(\mathrm{C3}) =
+0.5009 + 1.0741\log_{10}(\mathrm{YSI})
+-0.1166I(\mathrm{Jul\ 2024})\]
+
+Model comparison
+Model	           AIC	                     ΔAIC
+June 2023 only	−32.91	                    —
+July 2024 only	−40.88	                    —
+Pooled log–log LM	−60.94	                 8.43
+Pooled + cruise fixed effect	−69.37	     0.00
+Pooled + cruise random intercept	−63.46	5.91
+
+Visualize with predictions
+
+```{r}
+
+library(dplyr)
+library(ggplot2)
+
+# Prediction grid
+pred_grid <- expand.grid(
+  log_chl_ysi = seq(
+    min(ysi_c3_harm_clean$log_chl_ysi),
+    max(ysi_c3_harm_clean$log_chl_ysi),
+    length.out = 100
+  ),
+  cruise = levels(ysi_c3_harm_clean$cruise)
+)
+
+# Predict with all five models
+pred_grid <- pred_grid %>%
+  mutate(
+    Jun_2023 = predict(ysi_c3_log_2023, newdata = pred_grid),
+    Jul_2024 = predict(ysi_c3_log_2024, newdata = pred_grid),
+    Pooled_LM = predict(ysi_c3_log_lm, newdata = pred_grid),
+    Fixed_cruise = predict(ysi_c3_log_cruise, newdata = pred_grid),
+    Random_cruise = predict(
+      ysi_c3_log_lme,
+      newdata = pred_grid,
+      level = 0
+    )
+  )
+
+
+
+# Reshape plotting
+
+pred_long <- pred_grid %>%
+  pivot_longer(
+    cols = c(
+      Jun_2023, Jul_2024,
+      Pooled_LM, Fixed_cruise, Random_cruise
+    ),
+    names_to = "model",
+    values_to = "pred_log_c3"
+  ) %>%
+  mutate(
+    ysi = 10^log_chl_ysi,
+    pred_c3 = 10^pred_log_c3,
+    model = if_else(
+      model == "Fixed_cruise",
+      paste0("Fixed_cruise_", cruise),
+      model
+    )
+  ) %>%
+  distinct(model, ysi, .keep_all = TRUE)
+
+
+#Plot observed with predicted
+
+ggplot() +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    colour = "grey65",
+    linetype = "dashed",
+    linewidth = 0.8
+  ) +
+  geom_point(
+    data = ysi_c3_harm_clean,
+    aes(
+      x = log_chl_ysi,
+      y = log_chl_c3,
+      shape = cruise
+    ),
+    colour = "grey35",
+    size = 2.5,
+    alpha = 0.7
+  ) +
+  geom_line(
+    data = pred_long,
+    aes(
+      x = log_chl_ysi,
+      y = pred_log_c3,
+      colour = model,
+      linetype = model,
+      group = model
+    ),
+    linewidth = 1
+  ) +
+  scale_colour_manual(
+    values = c(
+      "Jun_2023" = "#E69F00",
+      "Jul_2024" = "#56B4E9",
+      "Pooled_LM" = "#009E73",
+      "Fixed_cruise_Jun_2023" = "#D55E00",
+      "Fixed_cruise_Jul_2024" = "#0072B2",
+      "Random_cruise" = "#CC79A7"
+    )
+  ) +
+  coord_equal() +
+  labs(
+    title = "Comparison of YSI–C3 log–log calibration models",
+    x = expression(log[10]("YSI F chlorophyll fluorescence")),
+    y = expression(log[10]("C3 chlorophyll fluorescence")),
+    colour = "Calibration model",
+    linetype = "Calibration model",
+    shape = "Observed cruise"
+  ) +
+  theme_bw() +
+  theme(
+    legend.position = "right",
+    plot.title = element_text(face = "bold")
+  )
+
+
+ggsave("plots/YIS-C3_calib/ysi_c3_log_log_models.png", height = 8, width = 10, dpi=300)
+
+
+
+```
+
+1. There is a strong positive relationship between YSI and C3 fluorescence
+All six fitted lines show that C3 fluorescence increases consistently with YSI fluorescence on the log10 scale. Despite differences in their intercepts and slopes, the models capture a similar overall relationship.
+
+This is encouraging because it suggests that YSI measurements can be used to estimate C3-equivalent fluorescence.
+2. C3 consistently reports higher fluorescence than YSI
+All fitted lines and observed points lie above the grey dashed 1:1 line.
+
+This indicates a systematic difference in the numerical fluorescence readings reported by the two instruments. In other words, the instruments are strongly correlated but their measurements are not directly interchangeable without calibration.
+
+Accounting for cruise improves the fit. Our previous model comparisons support this visual pattern: the fixed-cruise model has the lowest AIC among the three retained models (−69.37), followed by the random-intercept model (−63.46) and pooled model (−60.94).
+
+**leave-one-out cross-validation (LOOCV)**
+
+
+For the two separate cruise models, we'll leave out one observation from the relevant cruise and refit using the remaining observations from that cruise.
+
+For the fixed-effect and random-intercept models, we'll leave out one observation from the full dataset and refit using the remaining observations from both cruises.
+
+For the random-intercept model, we'll use level = 1 because the held-out observation belongs to a cruise represented in the training data.
+
+  + prepare dataset
+  
+```{r}
+
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(ggplot2)
+library(nlme)
+
+cv_data <- ysi_c3_harm_clean %>%
+  filter(
+    !is.na(log_chl_ysi),
+    !is.na(log_chl_c3),
+    !is.na(cruise)
+  ) %>%
+  mutate(
+    cruise = factor(cruise),
+    obs_id = row_number()
+  )
+
+
+loocv_results <- map_dfr(seq_len(nrow(cv_data)), function(i) {
+
+  train <- cv_data[-i, ]
+  test  <- cv_data[i, , drop = FALSE]
+
+  # Pooled log-log LM
+  m_pooled <- lm(
+    log_chl_c3 ~ log_chl_ysi,
+    data = train
+  )
+
+  # Fixed cruise LM
+  m_fixed <- lm(
+    log_chl_c3 ~ log_chl_ysi + cruise,
+    data = train
+  )
+
+  # Random cruise LMM
+  m_random <- nlme::lme(
+    fixed = log_chl_c3 ~ log_chl_ysi,
+    random = ~1 | cruise,
+    data = train,
+    method = "ML",
+    control = nlme::lmeControl(
+      returnObject = TRUE
+    )
+  )
+
+  # Separate cruise model
+  train_cruise <- train %>%
+    filter(cruise == test$cruise)
+
+  m_separate <- lm(
+    log_chl_c3 ~ log_chl_ysi,
+    data = train_cruise
+  )
+
+  separate_name <- as.character(test$cruise)
+
+  tibble(
+    obs_id = test$obs_id,
+    cruise = as.character(test$cruise),
+    observed_log = test$log_chl_c3,
+    observed_c3 = test$chl_c3_calib,
+
+    model = c(
+      "Pooled_LM",
+      "Fixed_cruise",
+      "Random_cruise",
+      separate_name
+    ),
+
+    predicted_log = c(
+      predict(m_pooled, newdata = test),
+      predict(m_fixed, newdata = test),
+      predict(m_random, newdata = test, level = 1),
+      predict(m_separate, newdata = test)
+    ),
+
+    sigma_log = c(
+      sigma(m_pooled),
+      sigma(m_fixed),
+      sigma(m_random),
+      sigma(m_separate)
+    )
+  )
+})
+
+
+
+
+```
+
+  +Back-transform predictions and apply BCF
+
+To compare predictions on the original C3 fluorescence scale, we can calculate both uncorrected and bias-corrected predictions.
+
+Crucially, the BCF is calculated from the training model in each LOOCV fold, not from the full dataset. This avoids information leakage.
+
+```{r}
+
+
+loocv_results <- loocv_results %>%
+  mutate(
+    bcf = exp(
+      (sigma_log^2 / 2) * log(10)^2
+    ),
+
+    predicted_c3 = 10^predicted_log,
+
+    predicted_c3_bcf = predicted_c3 * bcf,
+
+    residual_log = observed_log - predicted_log,
+
+    residual_c3 = observed_c3 - predicted_c3,
+
+    residual_c3_bcf = observed_c3 - predicted_c3_bcf
+  )
+
+
+#summarise results
+loocv_summary <- loocv_results %>%
+  group_by(model) %>%
+  summarise(
+    n = n(),
+
+    RMSE_log = sqrt(mean(residual_log^2)),
+    MAE_log = mean(abs(residual_log)),
+    Bias_log = mean(residual_log),
+
+    RMSE_c3 = sqrt(mean(residual_c3^2)),
+    MAE_c3 = mean(abs(residual_c3)),
+    Bias_c3 = mean(residual_c3),
+
+    RMSE_c3_bcf = sqrt(mean(residual_c3_bcf^2)),
+    MAE_c3_bcf = mean(abs(residual_c3_bcf)),
+    Bias_c3_bcf = mean(residual_c3_bcf),
+
+    .groups = "drop"
+  ) %>%
+  arrange(RMSE_log)
+
+loocv_summary
+
+```
+
+
+For the random-intercept model, this BCF accounts for residual variance conditional on the estimated cruise effect, consistent with our level = 1 predictions.
+
+Do prediction errors improve with high ysi flourescence?
+
+```{r}
+
+ggplot(
+  loocv_results,
+  aes(
+    x = observed_c3,
+    y = residual_c3,
+    colour = cruise
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed"
+  ) +
+  geom_point(
+    size = 2.5,
+    alpha = 0.75
+  ) +
+  facet_wrap(~ model) +
+  labs(
+    x = "Observed C3 fluorescence",
+    y = "LOOCV residual (observed - predicted)",
+    colour = "Cruise"
+  ) +
+  theme_bw()
+
+
+
+ggsave("plots/YIS-C3_calib/ysi_c3_log_log_modelsPprediction discrepancy.png", height = 8, width = 10, dpi=300)
+
+
+
+```
+This residual plot reveals something important about our YSI–C3 calibration: most predictions are reasonably close to the observed C3 values, but prediction errors increase substantially at higher fluorescence concentrations.
+
+Let's plot the log-scale LOOCV residuals against observed log10 C3 fluorescence.
+
+```{r}
+
+ggplot(
+  loocv_results,
+  aes(
+    x = observed_log,
+    y = residual_log,
+    colour = cruise
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed",
+    colour = "black"
+  ) +
+  geom_point(
+    size = 2.5,
+    alpha = 0.75
+  ) +
+  facet_wrap(~ model) +
+  labs(
+    title = "LOOCV residuals on the log10 scale",
+    x = expression(log[10]("Observed C3 fluorescence")),
+    y = "LOOCV residual (observed - predicted)",
+    colour = "Cruise"
+  ) +
+  theme_bw()
+
+
+ggsave("plots/YIS-C3_calib/ysi_c3_log_log_modelsLOOCV_results.png", height = 8, width = 10, dpi=300)
+
+
+
+```
+
+Accounting for cruise reduces some systematic differences between the two sampling periods, but none of the models completely eliminates the variation in predictions.
+
+
+Predict: Let's predict C3 fluorescence for every paired observation in ysi_c3_harm_clean using all five fitted models, then compare the uncorrected back-transformed predictions against the observed C3 fluorescence, separated by cruise.
+
+```{r}
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(nlme)
+
+#Our response variable is already chl_c3_calib, and our predictor is chl_ysi_calib. There is no need to calculate another median or mean
+
+ysi_c3_predictions <- ysi_c3_harm_clean %>%
+  mutate(
+    pred_pooled = 10^predict(ysi_c3_log_lm, newdata = .),
+    pred_fixed = 10^predict(ysi_c3_log_cruise, newdata = .),
+    pred_random = 10^predict(ysi_c3_log_lme, newdata = ., level = 1),
+    pred_jun_2023 = 10^predict(ysi_c3_log_2023, newdata = .),
+    pred_jul_2024 = 10^predict(ysi_c3_log_2024, newdata = .)
+  ) %>%
+  pivot_longer(
+    cols = starts_with("pred_"),
+    names_to = "model",
+    values_to = "predicted_c3"
+  ) %>%
+  filter(
+    (model != "pred_jun_2023" | cruise == "Jun_2023"),
+    (model != "pred_jul_2024" | cruise == "Jul_2024")
+  )
+
+#Plot
+
+ggplot(
+  ysi_c3_predictions,
+  aes(
+    x = chl_c3_calib,
+    y = predicted_c3,
+    colour = model
+  )
+) +
+  geom_abline(
+    slope = 1,
+    intercept = 0,
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  geom_point(size = 2.5, alpha = 0.75) +
+  facet_wrap(~ cruise) +
+  coord_equal() +
+  labs(
+    title = "Observed vs predicted C3 fluorescence",
+    subtitle = "predictions from five log–log calibration models",
+    x = "Observed C3 fluorescence (cruise summaries)",
+    y = "Predicted C3 fluorescence",
+    colour = "Model"
+  ) +
+  theme_bw()
+
+
+ggsave("plots/YIS-C3_calib/c3_obs_vs_predicted_chl_5 _models.png", height = 8, width = 10, dpi=300)
+
+
+
+
+
+```
+The calibration models reproduce the observed C3 summaries reasonably well across most of the measured range, but their predictions become less precise at high fluorescence. The pooled model remains a reasonable candidate for historical harmonization, although we should quantify uncertainty around high-bloom estimates.
+
+plot the predicted and obs with site on the x-axis per cruise
+
+```{r}
+
+site_pred_plot <- ysi_c3_predictions %>%
+  select(
+    cruise, code, chl_c3_calib,
+    model, predicted_c3
+  ) %>%
+  mutate(
+    model = recode(
+      model,
+      pred_pooled = "Pooled LM",
+      pred_fixed = "Fixed cruise",
+      pred_random = "Random cruise",
+      pred_jun_2023 = "June 2023 LM",
+      pred_jul_2024 = "July 2024 LM"
+    )
+  )
+
+site_obs_plot <- site_pred_plot %>%
+  distinct(cruise, code, chl_c3_calib)
+
+
+
+
+#order sites
+
+library(dplyr)
+library(ggplot2)
+library(tidytext)
+
+site_pred_plot <- site_pred_plot %>%
+  mutate(
+    site_gradient = tidytext::reorder_within(
+      code,
+      chl_c3_calib,
+      cruise,
+      fun = mean
+    )
+  )
+
+site_obs_plot <- site_obs_plot %>%
+  mutate(
+    site_gradient = tidytext::reorder_within(
+      code,
+      chl_c3_calib,
+      cruise,
+      fun = mean
+    )
+  )
+
+
+
+
+#Plot
+
+ggplot() +
+  geom_point(
+    data = site_pred_plot,
+    aes(
+      x = site_gradient,
+      y = predicted_c3,
+      colour = model
+    ),
+    size = 2.5,
+    alpha = 0.8,
+    position = position_dodge(width = 0.6)
+  ) +
+  geom_point(
+    data = site_obs_plot,
+    aes(
+      x = site_gradient,
+      y = chl_c3_calib
+    ),
+    colour = "black",
+    shape = 18,
+    size = 3
+  ) +
+  facet_wrap(
+    ~ cruise,
+    scales = "free_x",
+    ncol = 1
+  ) +
+  tidytext::scale_x_reordered() +
+  scale_x_discrete(
+    limits = function(x) rev(x),
+    labels = tidytext::reorder_func
+  ) +
+  labs(
+    title = "Observed and predicted C3 fluorescence along the bloom gradient",
+    subtitle = "predictions from five log–log calibration models",
+    x = "Sampling sites (high to low observed fluorescence)",
+    y = "C3 chlorophyll fluorescence",
+    colour = "Calibration model"
+  ) +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 60, hjust = 1),
+    legend.position = "bottom"
+  )
+
+ggsave("plots/YIS-C3_calib/cruise_Sites_predicted_chl_5models.png", height = 8, width = 10, dpi=300)
+
+
+
+```
+
+
+Predict chl_ysi_median_F from monthly_ysi_data_filtered to predict C3-equivalent chlorophyll fluorescence using all five log–log models.
+
+```{r}
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(nlme)
+
+monthly_pred_c3scale <- monthly_ysi_data_filtered %>%
+  mutate(
+    log_chl_ysi = if_else(
+      chl_ysi_median_F > 0,
+      log10(chl_ysi_median_F),
+      NA_real_
+    )
+  )
+
+
+#Predict C3 fluorescence using all five models
+
+# Use only rows with valid F-scale fluorescence
+valid_rows <- which(is.finite(monthly_pred$log_chl_ysi))
+
+newdata <- monthly_pred[valid_rows, ]
+
+# Generate predictions
+predictions <- newdata %>%
+  mutate(
+    c3_jun_2023 = 10^predict(
+      ysi_c3_log_2023, newdata = newdata
+    ),
+
+    c3_jul_2024 = 10^predict(
+      ysi_c3_log_2024, newdata = newdata
+    ),
+
+    c3_pooled = 10^predict(
+      ysi_c3_log_lm, newdata = newdata
+    ),
+
+    c3_fixed_jun = 10^predict(
+      ysi_c3_log_cruise,
+      newdata = mutate(newdata, cruise = "Jun_2023")
+    ),
+
+    c3_fixed_jul = 10^predict(
+      ysi_c3_log_cruise,
+      newdata = mutate(newdata, cruise = "Jul_2024")
+    ),
+
+    c3_random = 10^predict(
+      ysi_c3_log_lme,
+      newdata = newdata,
+      level = 0
+    )
+  )
+
+# Join predictions back to the original monthly dataset
+monthly_pred[valid_rows, names(predictions)[
+  grepl("^c3_", names(predictions))
+]] <- predictions %>%
+  select(starts_with("c3_"))
+
+
+
+```
+
+
+Check the predictions
+
+```{r}
+
+monthly_pred_c3scale %>%
+  select(
+    any_of(c("code", "date", "year", "month")),
+    chl_ysi_median_F,
+    starts_with("c3_")
+  ) %>%
+  head(15)
+
+
+# Compare the five models along the monthly fluorescence gradient
+
+monthly_pred_long <- monthly_pred %>%
+  pivot_longer(
+    cols = starts_with("c3_"),
+    names_to = "model",
+    values_to = "predicted_c3"
+  ) %>%
+  filter(!is.na(predicted_c3))
+
+ggplot(
+  monthly_pred_long,
+  aes(
+    x = chl_ysi_median_F,
+    y = predicted_c3,
+    colour = model
+  )
+) +
+  geom_point(alpha = 0.5, size = 1.5) +
+  labs(
+    title = "YSI–C3 calibration predictions for monthly samples",
+    x = "YSI chlorophyll fluorescence (F-calibrated median)",
+    y = "Predicted C3-equivalent fluorescence",
+    colour = "Calibration model"
+  ) +
+  theme_bw()
+
+
+ggsave("plots/YIS-C3_calib/c3_obs_vs_F-calibratedmedian_predicted_chl_5models.png", height = 8, width = 10, dpi=300)
+
+
+
+```
+
+At low YSI fluorescence (approximately 0–40): All six prediction curves are relatively close together. This is encouraging because it suggests the choice of calibration model has a smaller effect at low fluorescence.
+
+At moderate YSI fluorescence (approximately 40–100): The models begin separating. The July 2024 model consistently predicts the highest C3-equivalent fluorescence, while the fixed-cruise July 2024 model predicts the lowest.
+
+At high YSI fluorescence (approximately 200–250): The differences become substantial.
+
+Our calibration dataset has up tp 37.5rfu... but our monthly data has values much higher to even 250.
+
+The curves are mathematically expected from the log-log regression fitted models, but the strong curvature at high YSI values is largely extrapolation beyond our paired calibration range.
+
+
+Refit using the chl_ysi median (this one leaves the DG and F sensor data nontouched-not scaled to F scale)
+
+```{r}
+
+
+library(dplyr)
+library(nlme)
+
+# Prepare paired calibration data
+ysiDG_sensor_c3_median <- ysi_c3_harm_clean %>%
+  mutate(
+    log_chl_ysi_median = log10(
+      if_else(chl_ysi_median > 0, chl_ysi_median, NA_real_)
+    ),
+    cruise = factor(cruise)
+  ) %>%
+  filter(
+    is.finite(log_chl_ysi_median),
+    is.finite(log_chl_c3)
+  )
+
+# 1. June 2023
+ysi_c3_med_2023 <- lm(
+  log_chl_c3 ~ log_chl_ysi_median,
+  data = filter(ysi_c3_median, cruise == "Jun_2023")
+)
+
+# 2. July 2024
+ysi_c3_med_2024 <- lm(
+  log_chl_c3 ~ log_chl_ysi_median,
+  data = filter(ysi_c3_median, cruise == "Jul_2024")
+)
+
+# 3. Pooled model
+ysi_c3_med_lm <- lm(
+  log_chl_c3 ~ log_chl_ysi_median,
+  data = ysi_c3_median
+)
+
+# 4. Fixed cruise model
+ysi_c3_med_cruise <- lm(
+  log_chl_c3 ~ log_chl_ysi_median + cruise,
+  data = ysi_c3_median
+)
+
+# 5. Random cruise model
+ysi_c3_med_lme <- nlme::lme(
+  fixed = log_chl_c3 ~ log_chl_ysi_median,
+  random = ~1 | cruise,
+  data = ysi_c3_median,
+  method = "ML"
+)
+
+# Model coefficients
+summary(ysi_c3_med_2023)
+summary(ysi_c3_med_2024)
+summary(ysi_c3_med_lm)
+summary(ysi_c3_med_cruise)
+summary(ysi_c3_med_lme)
+
+# AIC comparison for models fitted to the same observations
+AIC(
+  ysi_c3_med_lm,
+  ysi_c3_med_cruise,
+  ysi_c3_med_lme
+)
+
+#Predict monthly C3 fluorescence using the new median models
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(nlme)
+
+monthly_pred_median <- monthly_ysi_data_filtered %>%
+  mutate(
+    log_chl_ysi_median = log10(
+      if_else(chl_ysi_median > 0, chl_ysi_median, NA_real_)
+    )
+  )
+
+# Only predict for valid positive YSI medians
+valid <- which(is.finite(monthly_pred_median$log_chl_ysi_median))
+nd <- monthly_pred_median[valid, ]
+
+# Generate six predictions from five models
+monthly_pred_median$c3_med_2023 <- NA_real_
+monthly_pred_median$c3_med_2024 <- NA_real_
+monthly_pred_median$c3_med_pooled <- NA_real_
+monthly_pred_median$c3_med_fixed_jun <- NA_real_
+monthly_pred_median$c3_med_fixed_jul <- NA_real_
+monthly_pred_median$c3_med_random <- NA_real_
+
+monthly_pred_median$c3_med_2023[valid] <-
+  10^predict(ysi_c3_med_2023, newdata = nd)
+
+monthly_pred_median$c3_med_2024[valid] <-
+  10^predict(ysi_c3_med_2024, newdata = nd)
+
+monthly_pred_median$c3_med_pooled[valid] <-
+  10^predict(ysi_c3_med_lm, newdata = nd)
+
+monthly_pred_median$c3_med_fixed_jun[valid] <-
+  10^predict(
+    ysi_c3_med_cruise,
+    newdata = mutate(nd, cruise = "Jun_2023")
+  )
+
+monthly_pred_median$c3_med_fixed_jul[valid] <-
+  10^predict(
+    ysi_c3_med_cruise,
+    newdata = mutate(nd, cruise = "Jul_2024")
+  )
+
+monthly_pred_median$c3_med_random[valid] <-
+  10^predict(
+    ysi_c3_med_lme,
+    newdata = nd,
+    level = 0
+  )
+
+#Reshape and plot the predictions
+
+monthly_pred_median_long <- monthly_pred_median %>%
+  pivot_longer(
+    cols = starts_with("c3_med_"),
+    names_to = "model",
+    values_to = "predicted_c3"
+  ) %>%
+  filter(!is.na(predicted_c3)) %>%
+  mutate(
+    model = factor(
+      model,
+      levels = c(
+        "c3_med_fixed_jul",
+        "c3_med_fixed_jun",
+        "c3_med_2024",
+        "c3_med_2023",
+        "c3_med_pooled",
+        "c3_med_random"
+      ),
+      labels = c(
+        "Fixed cruise Jul 2024",
+        "Fixed cruise Jun 2023",
+        "July 2024 LM",
+        "June 2023 LM",
+        "Pooled LM",
+        "Random cruise"
+      )
+    )
+  )
+
+ggplot(
+  monthly_pred_median_long,
+  aes(
+    x = chl_ysi_median,
+    y = predicted_c3,
+    colour = model
+  )
+) +
+  geom_point(alpha = 0.5, size = 1.5) +
+  labs(
+    title = "YSI–C3 calibration predictions for monthly samples",
+    subtitle = "Models fitted using unscaled YSI median fluorescence",
+    x = "YSI chlorophyll fluorescence (median, unscaled)",
+    y = "Predicted C3-equivalent fluorescence",
+    colour = "Calibration model"
+  ) +
+  theme_bw()
+
+
+ggsave("plots/YIS-C3_calib/c3_obs_vs_predicted_chl_DGandFsensor_5models.png", height = 8, width = 10, dpi=300)
+
+
+
+
+```
+
+Refit without the July 2024 and fixed effect model
+
+```{r}
+
+monthly_pred_selected <- monthly_pred_median %>%
+  select(
+    everything(),
+    -any_of(c(
+      "c3_med_2024",
+      "c3_med_fixed_jun",
+      "c3_med_fixed_jul"
+    ))
+  )
+
+#Plot
+
+monthly_pred_selected_long <- monthly_pred_selected %>%
+  pivot_longer(
+    cols = c(
+      c3_med_2023,
+      c3_med_pooled,
+      c3_med_random
+    ),
+    names_to = "model",
+    values_to = "predicted_c3"
+  ) %>%
+  filter(!is.na(predicted_c3)) %>%
+  mutate(
+    model = recode(
+      model,
+      c3_med_2023 = "June 2023 LM",
+      c3_med_pooled = "Pooled LM",
+      c3_med_random = "Random cruise"
+    )
+  )
+
+ggplot(
+  monthly_pred_selected_long,
+  aes(
+    x = chl_ysi_median,
+    y = predicted_c3,
+    colour = model
+  )
+) +
+  geom_point(size = 1.5, alpha = 0.6) +
+  scale_colour_manual(
+    values = c(
+      "June 2023 LM" = "#009E73",
+      "Pooled LM" = "#0072B2",
+      "Random cruise" = "#CC79A7"
+    )
+  ) +
+  labs(
+    title = "YSI–C3 calibration predictions for monthly samples",
+    subtitle = "Three selected median-based log–log models",
+    x = "YSI chlorophyll fluorescence (unscaled median)",
+    y = "Predicted C3-equivalent fluorescence",
+    colour = "Calibration model"
+  ) +
+  theme_bw()
+
+
+ggsave("plots/YIS-C3_calib/c3_obs_vs_predicted_chl_DGandFsensor_3models.png", height = 8, width = 10, dpi=300)
+
+
+
+F_scale <- monthly_ysi_data_filtered |> 
+  group_by(date, sample_id, chl_ysi_median, chl_ysi_median_F) |> 
+  distinct() |> 
+  arrange(date, sample_id)
+
+```
+
+Join the predicted ysi and c3 values 
+
+```{r}
+
+# YSI cruise observations
+ysi_rs <- chl_model_data %>%
+  mutate(
+    latitude = as.numeric(latitude),
+    longitude = as.numeric(longitude)
+  ) |> 
+
+  transmute(
+    site = as.character(code),
+    date = as.Date(date_time),
+    date_time = date_time,
+    latitude,
+    longitude,
+    chl_raw = chl_ysi_median,
+    pred_ext_chl = pred_ext_mm,
+    instrument = "YSI",
+    sensor_id,
+    file_name,
+    prediction_status = "provisional"
+  )
+
+# C3 cruise observations
+c3_rs <- c3_full_data %>%
+     transmute(
+    site = as.character(code_clean),
+    date = as.Date(date_time_parsed),
+    date_time = date_time_parsed,
+    latitude = NA_real_,
+    longitude = NA_real_,
+    chl_raw = chl,
+    pred_ext_chl = pred_ext_mm,
+    instrument = "C3",
+    sensor_id = NA_character_,
+    file_name = as.character(source_file_clean),
+    prediction_status = "calibrated"
+  ) |> 
+  mutate(
+    latitude = as.numeric(latitude),
+    longitude = as.numeric(longitude)
+  ) 
+
+# Combine observations
+chl_rs_data <- bind_rows(ysi_rs, c3_rs) %>%
+  arrange(date_time, site, instrument)
+
+
+
+
+#daily c3 daily data
+
+monthly_rs <- monthly_pred_c3scale %>%
+  transmute(
+    site = as.character(location),
+    date = as.Date(date_time_parsed),
+    date_time = date_time_parsed,
+    chl_raw = chl_ysi_median,
+    pred_ext_chl = pred_ext_mm,
+    instrument = "YSI",
+    sensor_id = NA_character_,
+    file_name = as.character(file_name),
+    prediction_status = "provisional",
+    sampling_program = "Monthly"
+  )
+
+# add daily c3 to the cruise data
+
+chl_rs_data <- chl_rs_data %>%
+  mutate(sampling_program = "Cruise") %>%
+  bind_rows(monthly_rs) %>%
+  arrange(date, site, sampling_program)
+
+
+
+chl_rs_data %>%
+  count(sampling_program, instrument)
+
+chl_rs_data %>%
+  group_by(sampling_program, instrument) %>%
+  summarise(
+    n = n(),
+    n_sites = n_distinct(site),
+    first_date = min(date, na.rm = TRUE),
+    last_date = max(date, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+
+
+
+
+```
+
++ Remote sensing chl
+
+```{r}
+
+rs_raw <- read_csv(
+  "C:/Users/an433/OneDrive - Cornell University/Pictures/2024-2025-field-year/2024-25-analysis/water_quality/MFD/S2_SR_WinamGulf_Extraction_v4_ALL.csv"
+)
+
+#all the original reflectance data and QA flags
+rs_ndci <- rs_raw %>%
+  filter(
+    qa_pass == 1,
+    has_valid_sr == 1
+  ) %>%
+  mutate(
+    date = as.Date(date),
+    ndci_mean = (mean_B5_705nm - mean_B4_665nm) /
+                (mean_B5_705nm + mean_B4_665nm),
+
+    ndci_median = (median_B5_705nm - median_B4_665nm) /
+                  (median_B5_705nm + median_B4_665nm)
+  ) %>%
+  filter(
+    is.finite(ndci_mean),
+    is.finite(ndci_median)
+  )
+
+#Quality controlled observations 
+
+rs_ndci_clean <- rs_ndci %>%
+  filter(
+    qa_pass == 1,
+    has_valid_sr == 1,
+    valid_pixel_count > 0,
+    is.finite(ndci_mean),
+    is.finite(ndci_median),
+    between(ndci_mean, -1, 1),
+    between(ndci_median, -1, 1)
+  )
+
+
+
+
+```
+
+Standardize names and dates
+
+```{r}
+
+
+
+chl_match <- chl_rs_data %>%
+  mutate(
+    site = toupper(trimws(as.character(site))),
+    date = as.Date(date)
+  )
+
+rs_match <- rs_ndci %>%
+  mutate(
+    site = toupper(trimws(as.character(site))),
+    date = as.Date(date)
+  )
+
+#Identify exact matches
+
+exact_matches <- chl_match %>%
+  inner_join(
+    rs_match,
+    by = c("site", "date"),
+    relationship = "many-to-many",
+    suffix = c("_insitu", "_satellite")
+  )
+
+
+exact_matches %>%
+  summarise(
+    n_matches = n(),
+    n_sites = n_distinct(site),
+    n_dates = n_distinct(date),
+    first_date = min(date, na.rm = TRUE),
+    last_date = max(date, na.rm = TRUE)
+  )
+
+exact_matches %>%
+  count(sampling_program, instrument)
+
+
+
+
+#For wider windows
+rs_matches_all <- chl_match %>%
+  inner_join(
+    rs_match,
+    by = join_by(
+      site,
+      closest(date >= date)
+    ),
+    suffix = c("_insitu", "_satellite")
+  )
+
+
+
+```
+
+Examine NDCI across sites
+
+```{r}
+
+#Spatial variabilty
+ggplot(
+  rs_ndci_clean,
+  aes(x = reorder(site, ndci_mean, FUN = median),
+      y = ndci_mean)
+) +
+  geom_boxplot(fill = "steelblue", alpha = 0.7) +
+  coord_flip() +
+  labs(
+    x = "Sampling site",
+    y = "NDCI",
+    title = "Spatial variability in Sentinel-2 NDCI"
+  ) +
+  theme_bw(base_size = 13)
+
+ggsave("plots/RS-chl_plots/rawndci_spatial variability.png", height = 8, width = 10, dpi=300)
+
+
+
+# Temporal variability
+
+ggplot(
+  rs_ndci_clean,
+  aes(x = date, y = ndci_mean)
+) +
+  geom_point(alpha = 0.3, size = 0.8) +
+  geom_smooth(
+    method = "loess",
+    se = FALSE,
+    colour = "firebrick"
+  ) +
+  facet_wrap(~site, scales = "free_y") +
+  labs(
+    x = "Date",
+    y = "NDCI",
+    title = "Temporal variability in NDCI across Winam Gulf"
+  ) +
+  theme_bw(base_size = 12)
+
+ggsave("plots/RS-chl_plots/rawndci_temporal_variability.png", height = 8, width = 10, dpi=300)
+
+#number of usable 0bservations
+
+rs_ndci_clean %>%
+  summarise(
+    n = n(),
+    n_sites = n_distinct(site),
+    n_dates = n_distinct(date),
+    min_ndci = min(ndci_mean),
+    median_ndci = median(ndci_mean),
+    max_ndci = max(ndci_mean)
+  )
+
+
+rs_ndci_clean %>%
+  count(site, sort = TRUE)
+
+```
+
+
+
+
+
+
+
+
+
+
+
+Match the NDCI with in-situ
+
+```{r}
+
+
+ndci_chl_matched <- chl_rs_data %>%
+  mutate(
+    site = toupper(trimws(site)),
+    date = as.Date(date)
+  ) %>%
+  inner_join(
+    rs_ndci_clean %>%
+      mutate(
+        site = toupper(trimws(site)),
+        date = as.Date(date)
+      ) %>%
+      select(site, date, ndci_mean, ndci_median),
+    by = c("site", "date"),
+    relationship = "many-to-many"
+  )
+
+ndci_chl_matched %>%
+  summarise(
+    n_records = n(),
+    n_sites = n_distinct(site),
+    n_dates = n_distinct(date),
+    n_site_dates = n_distinct(site, date)
+  )
+
+# Number of in-situ observations per site-date
+chl_rs_data %>%
+  count(site, date, sampling_program, sort = TRUE) %>%
+  print(n = 20)
+
+# Number of satellite observations per site-date
+rs_ndci_clean %>%
+  count(site, date, sort = TRUE) %>%
+  print(n = 20)
+
+
+#the repeated matches
+
+ndci_chl_matched %>%
+  count(site, date, sort = TRUE) %>%
+  print(n = 20)
+
+ndci_chl_matched %>%
+  count(sampling_program, instrument)
+
+
+#visulaize the relationship
+
+ggplot(
+  ndci_chl_matched,
+  aes(
+    x = ndci_mean,
+    y = pred_ext_chl,
+    colour = sampling_program
+  )
+) +
+  geom_point(alpha = 0.25) +
+  labs(
+    x = "Sentinel-2 NDCI",
+    y = "Predicted extracted chlorophyll (µg/L)",
+    colour = "Sampling program",
+    title = "Relationship between NDCI and in-situ chlorophyll"
+  ) +
+  theme_bw(base_size = 13)
+
+
+```
+**Our matching strategy**
+
+For every satellite site-date combination:
+1. Find in-situ chlorophyll observations from the same site.
+2. Identify the nearest sampling date, allowing a maximum difference of ±2 days initially.
+3. If several chlorophyll observations occur on that nearest date, calculate their median.
+4. Retain one NDCI–chlorophyll pair per satellite site and acquisition date.
+
+
+```{r}
+
+library(dplyr)
+
+# Prepare in-situ chlorophyll observations
+chl_daily <- chl_rs_data %>%
+  mutate(
+    site = toupper(trimws(site)),
+    date = as.Date(date)
+  ) %>%
+  filter(
+    !is.na(pred_ext_chl),
+    pred_ext_chl > 0
+  ) %>%
+  group_by(site, date) %>%
+  summarise(
+    pred_ext_chl = median(pred_ext_chl, na.rm = TRUE),
+    n_insitu = n(),
+    .groups = "drop"
+  )
+
+# Prepare satellite observations
+satellite_data <- rs_ndci_clean %>%
+  mutate(
+    site = toupper(trimws(site)),
+    date = as.Date(date)
+  ) %>%
+  filter(is.finite(ndci_mean))
+
+# Match each satellite observation with nearby chlorophyll
+# Prepare satellite observations with a ±2-day window
+satellite_data <- rs_ndci_clean %>%
+  mutate(
+    site = toupper(trimws(site)),
+    date = as.Date(date),
+    date_min = date - 2,
+    date_max = date + 2
+  ) %>%
+  filter(is.finite(ndci_mean))
+
+# Match satellite NDCI with nearest in-situ chlorophyll
+ndci_chl_matched <- satellite_data %>%
+  inner_join(
+    chl_daily,
+    by = join_by(
+      site,
+      date_min <= date,
+      date_max >= date
+    ),
+    suffix = c("_sat", "_insitu")
+  ) %>%
+  mutate(
+    day_difference = as.integer(date_insitu - date_sat)
+  ) %>%
+  group_by(site, date_sat) %>%
+  slice_min(
+    abs(day_difference),
+    n = 1,
+    with_ties = FALSE
+  ) %>%
+  ungroup()
+
+
+
+ndci_chl_matched %>%
+  count(day_difference)
+
+#Visualise the relationship
+
+ndci_chl_matched <- ndci_chl_matched %>%
+  mutate(
+    match_window = case_when(
+      day_difference == 0 ~ "Same day",
+      abs(day_difference) == 1 ~ "±1 day",
+      abs(day_difference) == 2 ~ "±2 days"
+    )
+  )
+
+ggplot(
+  ndci_chl_matched,
+  aes(x = ndci_mean, y = pred_ext_chl)
+) +
+  geom_point(
+    aes(colour = match_window),
+    size = 2.5,
+    alpha = 0.8
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "black"
+  ) +
+  labs(
+    x = "Sentinel-2 NDCI",
+    y = "Predicted extracted chlorophyll (µg/L)",
+    colour = "Temporal difference",
+    title = "NDCI versus predicted chlorophyll",
+    subtitle = "Satellite and in-situ observations matched within ±2 days"
+  ) +
+  theme_bw(base_size = 13)
+
+ggsave("plots/RS-chl_plots/rawndci_vs_predicted.png", height = 8, width = 10, dpi=300)
+
+
+
+
+
+```
+We now have 162 matched satellite–chlorophyll observations within ±2 days. 
+
+Difference	    Matches
+2 days before	  1
+1 day before	  19
+Same day	      113
+1 day after	    14
+2 days after	  15
+Total	162
+
+Compare the models quantitatively
+```{r}
+
+#Compare all 3 models
+
+model_comparison <- map_dfr(
+  c(0, 1, 2),
+  function(window) {
+
+    dat <- ndci_chl_matched %>%
+      filter(abs(day_difference) <= window)
+
+    model <- lm(pred_ext_chl ~ ndci_mean, data = dat)
+
+    tibble(
+      window_days = window,
+      n = nrow(dat),
+      intercept = unname(coef(model)[1]),
+      slope = unname(coef(model)[2]),
+      R2 = summary(model)$r.squared,
+      RMSE = sqrt(mean(residuals(model)^2))
+    )
+  }
+)
+
+model_comparison
+
+```
+
+the ±1-day model is our provisional calibration.It gives us 146 matches, a higher R² than the other two models, and a slope similar to those of the other models.It explains approximately 30% of the variation in predicted chlorophyll. The remaining variation may reflect changes in phytoplankton communities, suspended sediments, differences in sensor calibration, or other factors.We should retain the same-day model as a sensitivity analysis because it has the strongest temporal correspondence.
+
+Pred_ext_chl =7.180+54.381xNDCI. But there is considerable variation in chlorophyll at similar NDCI values.
+
+
+Cross validate our +1 day model
+
+```{r}
+
+# Calibration observations
+calib_data <- ndci_chl_matched %>%
+  filter(
+    abs(day_difference) <= 1,
+    is.finite(ndci_mean),
+    is.finite(pred_ext_chl),
+    pred_ext_chl > 0
+  ) %>%
+  mutate(date_sat = as.Date(date_sat))
+
+# Leave one satellite acquisition date out at a time
+cv_results <- map_dfr(unique(calib_data$date_sat), function(d) {
+
+  train <- calib_data %>% filter(date_sat != d)
+  test  <- calib_data %>% filter(date_sat == d)
+
+  model <- lm(pred_ext_chl ~ ndci_mean, data = train)
+
+  test %>%
+    mutate(
+      chl_cv_pred = as.numeric(
+        predict(model, newdata = test)
+      )
+    )
+})
+
+# Cross-validation performance
+cv_summary <- cv_results %>%
+  summarise(
+    n = n(),
+    n_dates = n_distinct(date_sat),
+    RMSE = sqrt(mean((pred_ext_chl - chl_cv_pred)^2)),
+    MAE = mean(abs(pred_ext_chl - chl_cv_pred)),
+    bias = mean(chl_cv_pred - pred_ext_chl),
+    R2_cv = 1 -
+      sum((pred_ext_chl - chl_cv_pred)^2) /
+      sum((pred_ext_chl - mean(pred_ext_chl))^2)
+  )
+
+cv_summary
+
+```
+RMSE: Typical prediction error, with greater weight on large errors.
+
+MAE: Average absolute prediction error.
+
+Bias: Whether satellite chlorophyll is systematically over- or underestimated.
+
+R²_cv: How well the model predicts chlorophyll on dates excluded from model fitting.
+
+Plot obs vs cross-validated chlorophyll
+```{r}
+
+ggplot(cv_results,
+       aes(x = pred_ext_chl, y = chl_cv_pred)) +
+  geom_point(
+    aes(colour = abs(day_difference)),
+    size = 2.5, alpha = 0.7
+  ) +
+  geom_abline(
+    slope = 1, intercept = 0,
+    linetype = "dashed", colour = "red"
+  ) +
+  coord_equal() +
+  scale_colour_viridis_c(name = "Days apart") +
+  labs(
+    x = "In-situ predicted chlorophyll (µg/L)",
+    y = "Cross-validated satellite chlorophyll (µg/L)",
+    title = "Leave-one-date-out validation of NDCI calibration"
+  ) +
+  theme_bw(base_size = 13)
+
+
+```
+At low in-situ chlorophyll concentrations, the satellite model sometimes overestimates chlorophyll.
+
+At higher in-situ concentrations (particularly above 20 µg/L), many points fall below the 1:1 line.
+
+This suggests that our NDCI model tends to compress the chlorophyll range, overpredicting some low concentrations and underpredicting many high concentrations.
+
+Cross-validated chlorophyll is the chlorophyll concentration predicted from satellite NDCI using a model that was not trained on observations from that particular satellite acquisition date.In cross-validation, we temporarily exclude one satellite acquisition date, fit the NDCI–chlorophyll model using the remaining dates, and then use that model to predict chlorophyll for the excluded date.
+
+We repeat this for all 106 acquisition dates.
+
+This gives us 146 chlorophyll predictions made without training on their corresponding satellite dates.
+
+
+
+
+
+Generate predicted value using our provisional eqn
+
+```{r}
+
+# Fit NDCI–chlorophyll calibration
+ndci_chl_model <- lm(
+  pred_ext_chl ~ ndci_mean,
+  data = ndci_chl_matched %>%
+    filter(abs(day_difference) <= 1)
+)
+
+# Predict chlorophyll across all quality-controlled satellite data
+rs_chl_pred <- rs_ndci_clean %>%
+  mutate(
+    chl_sat_pred = as.numeric(
+      predict(ndci_chl_model, newdata = rs_ndci_clean)
+    ),
+
+    chl_sat_pred_valid = if_else(
+      chl_sat_pred >= 0,
+      chl_sat_pred,
+      NA_real_
+    )
+  )
+
+#Examine coverage
+
+rs_chl_pred %>%
+  summarise(
+    n_satellite = n(),
+    n_valid_predictions = sum(!is.na(chl_sat_pred_valid)),
+    n_negative_predictions = sum(chl_sat_pred < 0, na.rm = TRUE),
+    min_chl = min(chl_sat_pred_valid, na.rm = TRUE),
+    median_chl = median(chl_sat_pred_valid, na.rm = TRUE),
+    max_chl = max(chl_sat_pred_valid, na.rm = TRUE)
+  )
+
+
+# NDCI range represented in calibration
+calib_range <- ndci_chl_matched %>%
+  filter(abs(day_difference) <= 1) %>%
+  summarise(
+    ndci_min = min(ndci_mean, na.rm = TRUE),
+    ndci_max = max(ndci_mean, na.rm = TRUE)
+  )
+
+# Flag extrapolated satellite predictions
+rs_chl_pred <- rs_chl_pred %>%
+  mutate(
+    extrapolated = ndci_mean < calib_range$ndci_min |
+                   ndci_mean > calib_range$ndci_max
+  )
+
+rs_chl_pred %>%
+  count(extrapolated)
+
+```
+
+Visualize predicted chl over time
+
+```{r}
+
+ggplot(
+  rs_chl_pred,
+  aes(x = date, y = chl_sat_pred_valid)
+) +
+  geom_point(alpha = 0.3, size = 0.8) +
+  geom_smooth(
+    method = "loess",
+    se = FALSE,
+    colour = "firebrick"
+  ) +
+  facet_wrap(~site, scales = "free_y") +
+  labs(
+    x = "Date",
+    y = "Satellite-predicted chlorophyll (µg/L)",
+    title = "Satellite-derived chlorophyll across Winam Gulf",
+    subtitle = "Sentinel-2 NDCI calibrated against in-situ chlorophyll"
+  ) +
+  theme_bw(base_size = 12)
+
+
+```
+predicted chlorophyll concentrations range from 0.14 to 41.52 µg/L. Yet our field measurements have sometimes shown substantially higher chlorophyll concentrations.
+
+This suggests that our linear NDCI model may underestimate intense blooms, especially given the underprediction of high chlorophyll concentrations in the cross-validation plot.
+
+Within rage predictions: 83.7%
+Extrapolated: 16.2%
+Negative chl: 0.1%
+
+Labelled satellite data
+
+```{r}
+
+satellite_chl_final <- rs_chl_pred %>%
+  transmute(
+    site = toupper(trimws(as.character(site))),
+    date = as.Date(date),
+    ndci_mean,
+    ndci_median,
+    chl_sat_pred = chl_sat_pred_valid,
+    extrapolated,
+    prediction_status = case_when(
+      is.na(chl_sat_pred_valid) ~ "Invalid prediction",
+      extrapolated ~ "Extrapolated",
+      TRUE ~ "Within calibration range"
+    )
+  )
+
+
+satellite_chl_final %>%
+  count(prediction_status)
+
+
+```
+
+
+Bring in phyto data
+
+```{r}
+
+phyto_bloom_data <- readr::read_csv(
+  "C:/Users/an433/OneDrive - Cornell University/Pictures/2024-2025-field-year/2024-25-analysis/water_quality/MFD/phyto_ysi_c3_full_join.csv"
+) %>%
+  mutate(
+    site = toupper(trimws(as.character(site_combined))),
+    date = as.Date(date)
+  )
+
+
+```
+
+
+
+Satellite matches
+```{r}
+#Exact site date matches
+
+phyto_sat_exact <- phyto_bloom_data %>%
+  inner_join(
+    satellite_chl_final %>%
+      filter(prediction_status != "Invalid prediction"),
+    by = c("site", "date"),
+    suffix = c("_phyto", "_sat")
+  )
+
+phyto_sat_exact %>%
+  summarise(
+    n_matches = n(),
+    n_sites = n_distinct(site),
+    n_dates = n_distinct(date)
+  )
+
+#+-2 days matches
+
+# Prepare phytoplankton observations
+phyto_match <- phyto_bloom_data %>%
+  mutate(
+    site = toupper(trimws(as.character(site_combined))),
+    date = as.Date(date),
+    date_min = date - 2,
+    date_max = date + 2,
+    phyto_id = row_number()
+  )
+
+# Prepare satellite observations
+sat_match <- satellite_chl_final %>%
+  filter(prediction_status != "Invalid prediction") %>%
+  mutate(
+    site = toupper(trimws(as.character(site))),
+    date = as.Date(date)
+  ) %>%
+  rename(date_sat = date)
+
+# Match each phytoplankton record to the nearest satellite date
+phyto_sat_matched <- phyto_match %>%
+  inner_join(
+    sat_match,
+    by = join_by(
+      site,
+      date_min <= date_sat,
+      date_max >= date_sat
+    )
+  ) %>%
+  mutate(
+    day_difference = as.integer(date_sat - date)
+  ) %>%
+  group_by(phyto_id) %>%
+  arrange(
+    abs(day_difference),
+    extrapolated,
+    .by_group = TRUE
+  ) %>%
+  slice_head(n = 1) %>%
+  ungroup()
+
+
+#check coverage
+phyto_sat_matched %>%
+  summarise(
+    n_matches = n(),
+    n_sites = n_distinct(site),
+    n_phyto_dates = n_distinct(date),
+    n_satellite_dates = n_distinct(date_sat),
+    n_exact = sum(day_difference == 0),
+    n_within_1day = sum(abs(day_difference) <= 1),
+    n_within_2days = sum(abs(day_difference) <= 2)
+  )
+
+#how many matches have actual phytoplankton biomass data:
+phyto_sat_matched %>%
+  summarise(
+    n_total = n(),
+    n_biovolume = sum(!is.na(total_biovolume)),
+    n_cyano_ratio = sum(!is.na(cyano_biovolume_ratio)),
+    n_pc = sum(!is.na(pred_pc_c3_corrected))
+  )
+
+```
+
+The 77 matches include 61 within ±1 day and 16 additional matches at ±2 days. We have 38 unique phytoplankton sampling dates and 26 satellite acquisition dates.
+
+This gives us a reasonable exploratory dataset for examining relationships between satellite chlorophyll and phytoplankton composition.
+
+
+
+Visualize
+
+Do higher satellite chlorophyll concentrations correspond to greater phytoplankton biomass, and does cyanobacterial dominance change along that gradient?
+
+```{r}
+
+ggplot(
+  phyto_sat_matched %>%
+    filter(!is.na(total_biovolume),
+           total_biovolume > 0),
+  aes(
+    x = chl_sat_pred,
+    y = total_biovolume
+  )
+) +
+  geom_point(
+    aes(colour = cyano_pct_biovolume),
+    size = 2.5,
+    alpha = 0.8
+  ) +
+  scale_colour_viridis_c(
+    name = "Cyanobacteria (%)"
+  ) +
+  scale_y_log10() +
+  labs(
+    x = "Satellite-derived chlorophyll (µg/L)",
+    y = "Total phytoplankton biovolume",
+    title = "Satellite chlorophyll and phytoplankton biomass",
+    subtitle = "Points coloured by cyanobacterial contribution to biovolume"
+  ) +
+  theme_bw(base_size = 13)
+
+
+
+
+```
+
+
+This will show whether increasing satellite chlorophyll corresponds to increasing total phytoplankton biomass and whether cyanobacterial contribution changes along that gradient.
+
+```{r}
+
+
+phyto_sat_plot <- phyto_sat_matched %>%
+  filter(
+    !is.na(total_biovolume),
+    !is.na(cyano_pct_biovolume),
+    chl_sat_pred > 0
+  ) %>%
+  mutate(
+    log_biovolume = log10(total_biovolume + 1)
+  ) %>%
+  select(
+    site, date, chl_sat_pred,
+    log_biovolume, cyano_pct_biovolume
+  ) %>%
+  pivot_longer(
+    cols = c(log_biovolume, cyano_pct_biovolume),
+    names_to = "variable",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = recode(
+      variable,
+      log_biovolume = "Total phytoplankton biovolume (log10 + 1)",
+      cyano_pct_biovolume = "Cyanobacterial contribution (%)"
+    )
+  )
+
+ggplot(phyto_sat_plot,
+       aes(x = chl_sat_pred, y = value)) +
+  geom_point(alpha = 0.7, size = 2) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  facet_wrap(~variable, scales = "free_y") +
+  labs(
+    x = "Satellite-derived chlorophyll (µg/L)",
+    y = NULL,
+    title = "Satellite chlorophyll and phytoplankton community structure"
+  ) +
+  theme_bw(base_size = 13)
+
+#check repeated site - date observations
+
+phyto_sat_matched %>%
+  count(site, date, sort = TRUE) %>%
+  filter(n > 1)
+
+
+```
+This keeps chlorophyll and biovolume on their respective scales, which is perfectly valid for examining an ecological relationship
+
+```{r}
+
+ggplot(
+  phyto_sat_matched %>%
+    filter(
+      total_biovolume > 0,
+      !is.na(cyano_pct_biovolume)
+    ),
+  aes(
+    x = chl_sat_pred,
+    y = total_biovolume,
+    colour = cyano_pct_biovolume
+  )
+) +
+  geom_point(size = 3, alpha = 0.8) +
+  scale_y_log10() +
+  scale_colour_viridis_c(
+    name = "Cyanobacteria\n(% biovolume)"
+  ) +
+  labs(
+    x = "Satellite-derived chlorophyll-a (µg/L)",
+    y = "Total phytoplankton biovolume (log scale)",
+    title = "Satellite chlorophyll and phytoplankton biovolume"
+  ) +
+  theme_bw(base_size = 13)
+
+
+
+```
+
+X-axis: Satellite-derived chlorophyll-a (µg/L), estimated from calibrated Sentinel-2 NDCI.
+Y-axis: Total phytoplankton biovolume, displayed on a logarithmic scale.
+Point colour: Percentage of total phytoplankton biovolume contributed by cyanobacteria.
+
+
+First, higher satellite chlorophyll is sometimes associated with greater total phytoplankton biovolume. However, the relationship is highly variable. At similar chlorophyll concentrations, total biovolume differs by several orders of magnitude.
+
+Second, samples with high total phytoplankton biovolume are predominantly purple. This means cyanobacteria contribute relatively little to total biovolume in those samples.
+
+Third, the observations with the highest cyanobacterial percentages (green and yellow points) generally have low total phytoplankton biovolume. Some occur at intermediate chlorophyll concentrations, but they are not associated with the largest total biovolume values.
+
+Conclusion: High phytoplankton biovolume does not necessarily correspond to high cyanobacterial dominance.
+
+Remember our earlier observation that cyanobacteria often dominate cell density but contribute relatively little to biovolume? Now compare cyanobacterial dominance using both measures.
+
+```{r}
+
+phyto_sat_matched %>%
+  select(
+    chl_sat_pred,
+    cyano_pct_biovolume,
+    cyano_pct_density
+  ) %>%
+  pivot_longer(
+    cols = starts_with("cyano_pct"),
+    names_to = "metric",
+    values_to = "percentage"
+  ) %>%
+  ggplot(
+    aes(x = chl_sat_pred, y = percentage)
+  ) +
+  geom_point(alpha = 0.7, size = 2.5) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  facet_wrap(~metric) +
+  labs(
+    x = "Satellite-derived chlorophyll-a (µg/L)",
+    y = "Cyanobacterial contribution (%)",
+    title = "Cyanobacterial dominance along the chlorophyll gradient"
+  ) +
+  theme_bw(base_size = 13)
+
+
+
+```
+This suggests that cyanobacterial numerical dominance is relatively independent of satellite-derived chlorophyll concentration in these observations.
+
+Cyanobacteria frequently dominate phytoplankton cell abundance across Winam Gulf, but their contribution to total biovolume is substantially lower. Satellite-derived chlorophyll does not consistently reflect cyanobacterial dominance, indicating that chlorophyll-based assessments alone may not adequately characterize phytoplankton community composition.
+
+
+
+Rather than only looking at percentage contribution, let's examine the absolute cyanobacterial biovolume and cell density against satellite chlorophyll.
+
+```{r}
+
+phyto_sat_absolute <- phyto_sat_matched %>%
+  mutate(
+    cyano_biovolume = total_biovolume *
+      cyano_pct_biovolume / 100,
+
+    cyano_density = total_density *
+      cyano_pct_density / 100
+  )
+
+
+
+phyto_sat_absolute %>%
+  select(chl_sat_pred, cyano_biovolume, cyano_density) %>%
+  pivot_longer(
+    cols = starts_with("cyano_"),
+    names_to = "metric",
+    values_to = "value"
+  ) %>%
+  filter(value > 0) %>%
+  ggplot(aes(x = chl_sat_pred, y = value)) +
+  geom_point(alpha = 0.7, size = 2.5) +
+  geom_smooth(method = "lm", se = TRUE,
+              colour = "firebrick") +
+  scale_y_log10() +
+  facet_wrap(~metric, scales = "free_y") +
+  labs(
+    x = "Satellite-derived chlorophyll-a (µg/L)",
+    y = "Absolute cyanobacterial abundance (log scale)",
+    title = "Satellite chlorophyll and cyanobacterial abundance"
+  ) +
+  theme_bw(base_size = 13)
+
+ggsave("plots/RS-chl_plots/cyano_abund_calib_RS_chl.png", height = 8, width = 10, dpi=300)
+
+
+
+```
+
+ absolute cyanobacterial biovolume and cell density show positive associations with satellite-derived chlorophyll, even though the percentage contribution of cyanobacteria to total biovolume appeared to decline.
+They suggest that cyanobacteria may increase in absolute abundance as overall phytoplankton biomass increases, while other phytoplankton groups increase even more strongly in biovolume.
+
+
+As satellite-derived chlorophyll increases, do cyanobacteria and non-cyanobacterial phytoplankton increase at different rates?
+
+```{r}
+
+
+
+phyto_sat_comparison <- phyto_sat_matched %>%
+  mutate(
+    cyano_biovolume = total_biovolume *
+      cyano_pct_biovolume / 100,
+
+    other_biovolume = total_biovolume -
+      cyano_biovolume
+  ) %>%
+  select(
+    site, date, chl_sat_pred,
+    cyano_biovolume, other_biovolume
+  ) %>%
+  pivot_longer(
+    cols = c(cyano_biovolume, other_biovolume),
+    names_to = "group",
+    values_to = "biovolume"
+  ) %>%
+  filter(biovolume > 0)
+
+ggplot(
+  phyto_sat_comparison,
+  aes(
+    x = chl_sat_pred,
+    y = biovolume,
+    colour = group
+  )
+) +
+  geom_point(alpha = 0.6, size = 2) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE
+  ) +
+  scale_y_log10() +
+  labs(
+    x = "Satellite-derived chlorophyll-a (µg/L)",
+    y = "Phytoplankton biovolume (log scale)",
+    colour = "Phytoplankton group",
+    title = "Cyanobacterial versus other phytoplankton biovolume"
+  ) +
+  theme_bw(base_size = 13)
+
+#Using ratio
+
+ggplot(
+  phyto_sat_matched %>%
+    filter(
+      !is.na(cyano_biovolume_ratio),
+      is.finite(cyano_biovolume_ratio),
+      chl_sat_pred > 0
+    ),
+  aes(
+    x = chl_sat_pred,
+    y = cyano_biovolume_ratio
+  )
+) +
+  geom_point(
+    colour = "darkgreen",
+    alpha = 0.7,
+    size = 2.5
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  labs(
+    x = "Satellite-derived chlorophyll-a (µg/L)",
+    y = "Cyanobacteria : other phytoplankton (biovolume ratio)",
+    title = "Cyanobacterial dominance along the chlorophyll gradient"
+  ) +
+  theme_bw(base_size = 13)
+
+#Using log1p
+ggplot(
+  phyto_sat_matched,
+  aes(
+    x = chl_sat_pred,
+    y = log1p(cyano_biovolume_ratio)
+  )
+) +
+  geom_point(
+    colour = "darkgreen",
+    alpha = 0.7,
+    size = 2.5
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  geom_hline(
+    yintercept = log1p(1),
+    linetype = "dashed",
+    colour = "grey40"
+  ) +
+  labs(
+    x = "Satellite-derived chlorophyll-a (µg/L)",
+    y = "log(1 + cyanobacteria : other biovolume ratio)",
+    title = "Cyanobacterial dominance along the chlorophyll gradient"
+  ) +
+  theme_bw(base_size = 13)
+
+
+
+```
+
+
+The emerging ecological story is that bloom magnitude and cyanobacterial dominance are not interchangeable.
+
+
+Now we try PC 
+
+```{r}
+
+ggplot(
+  phyto_sat_matched %>%
+    filter(
+      is.finite(pred_pc_c3_corrected),
+      is.finite(cyano_biovolume_ratio),
+      pred_pc_c3_corrected >= 0
+    ),
+  aes(
+    x = pred_pc_c3_corrected,
+    y = cyano_biovolume_ratio
+  )
+) +
+  geom_point(
+    colour = "darkgreen",
+    alpha = 0.7,
+    size = 2.5
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  labs(
+    x = "Predicted phycocyanin (C3 scale)",
+    y = "Cyanobacteria : other phytoplankton (biovolume ratio)",
+    title = "Predicted phycocyanin and cyanobacterial dominance"
+  ) +
+  theme_bw(base_size = 13)
+
+
+```
+Compare PC against cyanobacterial dominance by biovolume and density
+
+```{r}
+library(tidyr)
+
+phyto_sat_matched %>%
+  select(
+    pred_pc_c3_corrected,
+    cyano_pct_biovolume,
+    cyano_pct_density
+  ) %>%
+  pivot_longer(
+    cols = c(cyano_pct_biovolume, cyano_pct_density),
+    names_to = "metric",
+    values_to = "percentage"
+  ) %>%
+  filter(
+    is.finite(pred_pc_c3_corrected),
+    is.finite(percentage),
+    pred_pc_c3_corrected >= 0
+  ) %>%
+  ggplot(
+    aes(x = pred_pc_c3_corrected, y = percentage)
+  ) +
+  geom_point(
+    colour = "darkgreen",
+    alpha = 0.7,
+    size = 2.5
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  facet_wrap(
+    ~metric,
+    scales = "free_y"
+  ) +
+  labs(
+    x = "Predicted phycocyanin (C3 scale)",
+    y = "Cyanobacterial contribution (%)",
+    title = "Phycocyanin and cyanobacterial dominance"
+  ) +
+  theme_bw(base_size = 13)
+
+```
+Compare PC against absolute cyanobacterial abundance
+
+```{r}
+
+
+phyto_sat_matched %>%
+  mutate(
+    cyano_biovolume = total_biovolume *
+      cyano_pct_biovolume / 100,
+
+    cyano_density = total_density *
+      cyano_pct_density / 100
+  ) %>%
+  select(
+    pred_pc_c3_corrected,
+    cyano_biovolume,
+    cyano_density
+  ) %>%
+  pivot_longer(
+    cols = c(cyano_biovolume, cyano_density),
+    names_to = "metric",
+    values_to = "value"
+  ) %>%
+  filter(
+    is.finite(pred_pc_c3_corrected),
+    is.finite(value),
+    value > 0
+  ) %>%
+  ggplot(
+    aes(x = pred_pc_c3_corrected, y = value)
+  ) +
+  geom_point(
+    colour = "darkgreen",
+    alpha = 0.7,
+    size = 2.5
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  scale_y_log10() +
+  facet_wrap(
+    ~metric,
+    scales = "free_y"
+  ) +
+  labs(
+    x = "Predicted phycocyanin (C3 scale)",
+    y = "Absolute cyanobacterial abundance (log scale)",
+    title = "Predicted phycocyanin and cyanobacterial abundance"
+  ) +
+  theme_bw(base_size = 13)
+
+phyto_bloom_data %>%
+  arrange(desc(pred_pc_c3_corrected)) %>%
+  select(
+    site,
+    date,
+    pred_pc_c3_corrected,
+    cyano_biovolume_ratio,
+    cyano_pct_biovolume,
+    cyano_pct_density,
+    total_biovolume,
+    total_density
+  ) %>%
+  print(n = 20)
+
+# Using log scale
+
+ggplot(
+  phyto_bloom_data %>%
+    filter(
+      is.finite(pred_pc_c3_corrected),
+      pred_pc_c3_corrected >= 0,
+      is.finite(cyano_biovolume_ratio)
+    ),
+  aes(
+    x = log1p(pred_pc_c3_corrected),
+    y = cyano_biovolume_ratio
+  )
+) +
+  geom_point(
+    colour = "darkgreen",
+    size = 2.5,
+    alpha = 0.8
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = TRUE,
+    colour = "firebrick"
+  ) +
+  labs(
+    x = "log(1 + predicted phycocyanin), C3 scale",
+    y = "Cyanobacteria : other phytoplankton (biovolume ratio)",
+    title = "Predicted phycocyanin and cyanobacterial dominance"
+  ) +
+  theme_bw(base_size = 13)
+
+
+```
+
+predicted phycocyanin (PC) does not show a clear positive relationship with cyanobacterial dominance or abundance in our current matched dataset.
+
+
+Export all our datasets
+```{r}
+
+
+# Export directory
+export_dir <- paste0(
+  "C:/Users/an433/OneDrive - Cornell University/Pictures/",
+  "Updated_sonde_data_analyses_2026/",
+  "Updated_sonde_data_analysis_2026/",
+  "exported_calibrated_cruise_monthly"
+)
+
+dir.create(export_dir, recursive = TRUE, showWarnings = FALSE)
+
+
+
+# Important datasets
+export_names <- c(
+  "chl_model_data",
+  "c3_full_data",
+  "monthly_pred_c3scale",
+  "chl_rs_data",
+  "chl_rs_all",
+  "chl_daily",
+  "rs_ndci_clean",
+  "ndci_chl_matched",
+  "cv_results",
+  "rs_chl_pred",
+  "satellite_chl_final",
+  "phyto_summary",
+  "phyto_bloom_data",
+  "phyto_sat_matched",
+  "phyto_sat_absolute",
+  "phyto_sat_comparison",
+   "pc_phyto_data"
+)
+
+# Check which objects exist
+available_names <- export_names[
+  vapply(export_names, exists, logical(1), envir = .GlobalEnv)
+]
+
+missing_names <- setdiff(export_names, available_names)
+
+# Export available datasets
+for (name in available_names) {
+
+  dat <- get(name, envir = .GlobalEnv)
+
+  if (is.data.frame(dat)) {
+
+    saveRDS(
+      dat,
+      file.path(export_dir, paste0(name, ".rds"))
+    )
+
+    readr::write_csv(
+      dat,
+      file.path(export_dir, paste0(name, ".csv"))
+    )
+  }
+}
+
+cat("Exported:", paste(available_names, collapse = ", "), "\n")
+cat("Not found:", paste(missing_names, collapse = ", "), "\n")
+
+
+
+#Export our calibration model too
+saveRDS(
+  ndci_chl_model,
+  file.path(export_dir, "ndci_chl_model.rds")
+)
+
+
 
 
 
