@@ -24947,6 +24947,1130 @@ ggsave(
 
 ```
 
+Prepare the heatmap dataset
+
+```{r}
+
+ysi_bga_rfu_chl_5day_heatmap_data <-
+  ysi_bga_rfu_chl_5day %>%
+  mutate(
+    bga_chl_ratio = if_else(
+      chl_5day > 0,
+      bga_5day / chl_5day,
+      NA_real_
+    )
+  ) %>%
+  filter(sufficient_coverage) %>%
+  complete(
+    site,
+    year = 2019:2025,
+    period_5day = 1:73
+  ) %>%
+  mutate(
+    year = factor(year)
+  )
+
+#Plot
+
+library(patchwork)
+
+ysi_bga_rfu_heatmap_function <- function(
+    variable, plot_title, legend_title, palette
+) {
+
+  ggplot(
+    ysi_bga_rfu_chl_5day_heatmap_data,
+    aes(
+      x = period_5day,
+      y = year,
+      fill = .data[[variable]]
+    )
+  ) +
+    geom_tile() +
+    facet_wrap(~site, ncol = 2) +
+    scale_fill_distiller(
+      palette = palette,
+      direction = 1,
+      na.value = "grey90",
+      name = legend_title
+    ) +
+    scale_x_continuous(
+      breaks = (lubridate::yday(
+        as.Date(paste0("2023-", 1:12, "-01"))
+      ) - 1) / 5 + 1,
+      labels = month.abb,
+      expand = c(0, 0)
+    ) +
+    labs(
+      x = NULL,
+      y = "Year",
+      title = plot_title
+    ) +
+    theme_bw() +
+    theme(
+      plot.title = element_text(
+        size = 22, face = "bold"
+      ),
+      axis.title = element_text(size = 20),
+      axis.text = element_text(
+        size = 18, colour = "black"
+      ),
+      strip.text = element_text(
+        size = 10, face = "bold"
+      ),
+      legend.title = element_text(size = 16),
+      legend.text = element_text(size = 14),
+      panel.grid = element_blank(),
+      legend.position = "right"
+    )
+}
+
+
+# Chlorophyll
+
+ysi_bga_rfu_chl_5day_heatmap <-
+  ysi_bga_rfu_heatmap_function(
+    "chl_5day",
+    "Estimated chlorophyll",
+    "Chl (µg/L)",
+    "YlGn"
+  )
+
+
+# Phycocyanin
+
+ysi_bga_rfu_pc_5day_heatmap <-
+  ysi_bga_rfu_heatmap_function(
+    "bga_5day",
+    "Phycocyanin fluorescence",
+    "BGA (RFU)",
+    "YlGnBu"
+  )
+
+
+# BGA:Chl ratio
+
+ysi_bga_rfu_ratio_5day_heatmap <-
+  ysi_bga_rfu_heatmap_function(
+    "bga_chl_ratio",
+    "Relative cyanobacterial fluorescence",
+    "BGA:Chl",
+    "Purples"
+  )
+
+
+# Combine all three
+
+ysi_bga_rfu_chl_5day_combined_heatmap <-
+  (
+    ysi_bga_rfu_chl_5day_heatmap /
+    ysi_bga_rfu_pc_5day_heatmap /
+    ysi_bga_rfu_ratio_5day_heatmap
+  ) +
+  plot_annotation(
+    title = "Historical bloom dynamics",
+    subtitle = "Five-day medians at Dunga and Mfangano",
+    caption = paste(
+      "Grey indicates missing data or",
+      "fewer than three matched monitoring days."
+    ),
+    theme = theme(
+      plot.title = element_text(
+        size = 26, face = "bold"
+      ),
+      plot.subtitle = element_text(size = 20),
+      plot.caption = element_text(size = 14)
+    )
+  )
+
+ysi_bga_rfu_chl_5day_combined_heatmap
+
+
+# Save
+
+ggsave(
+  file.path(
+    plot_dir,
+    "ysi_bga_rfu_chl_5day_combined_heatmap.png"
+  ),
+  ysi_bga_rfu_chl_5day_combined_heatmap,
+  width = 16,
+  height = 12,
+  dpi = 300,
+  bg = "white"
+)
+
+```
+For this initial visualization, I have used matched five-day periods with at least three monitoring days, retained extrapolated observations, and omitted the incomplete 74th period in leap years (which cannot meet the three-day requirement anyway).
+
+This layout will also be useful for our next RS analysis. We can add an NDCI heatmap using the same five-day periods and directly compare the seasonal patterns of satellite and in situ measurements.
+
+
+c3 monthly dataset: 2023 to 2025
+Prepare daily C3 data
+
+```{r}
+
+final_dg_pred_long %>%
+  ungroup() %>%
+  group_by(model) %>%
+  summarise(
+    n = n(),
+    start_date = min(date, na.rm = TRUE),
+    end_date = max(date, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+#Then prepare the daily dataset.
+
+c3_pc_chl_daily <- final_dg_pred_long %>%
+  ungroup() %>%
+  filter(model == "Pooled_LM") %>%
+  mutate(date = as.Date(date)) %>%
+  group_by(date) %>%
+  summarise(
+    chl_daily = median(
+      pred_ext_chl[
+        is.finite(pred_ext_chl) & pred_ext_chl > 0
+      ],
+      na.rm = TRUE
+    ),
+    pc_daily = median(
+      pc[is.finite(pc) & between(pc, 0, 40000)],
+      na.rm = TRUE
+    ),
+    .groups = "drop"
+  ) %>%
+  mutate(site = "DUNGA") %>%
+  filter(
+    is.finite(chl_daily),
+    is.finite(pc_daily)
+  )
+
+#Calculate five-day medians
+
+c3_pc_chl_5day <- c3_pc_chl_daily %>%
+  mutate(
+    year = lubridate::year(date),
+    doy = lubridate::yday(date),
+    period_5day = (doy - 1) %/% 5 + 1,
+    period_start = as.Date(
+      paste0(year, "-01-01")
+    ) + (period_5day - 1) * 5
+  ) %>%
+  group_by(site, year, period_5day, period_start) %>%
+  summarise(
+    n_days = n_distinct(date),
+    chl_5day = median(chl_daily, na.rm = TRUE),
+    pc_5day = median(pc_daily, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    sufficient_coverage = n_days >= 3,
+    pc_chl_ratio = if_else(
+      chl_5day > 0,
+      pc_5day / chl_5day,
+      NA_real_
+    )
+  )
+
+#Prepare the heatmap dataset
+
+c3_pc_chl_5day_heatmap_data <- c3_pc_chl_5day %>%
+  filter(sufficient_coverage) %>%
+  complete(
+    site,
+    year = 2019:2025,
+    period_5day = 1:74
+  ) %>%
+  mutate(year = factor(year))
+
+#
+
+c3_pc_chl_heatmap_function <- function(
+    variable, plot_title, legend_title, palette
+) {
+
+  ggplot(
+    c3_pc_chl_5day_heatmap_data,
+    aes(
+      x = period_5day,
+      y = year,
+      fill = .data[[variable]]
+    )
+  ) +
+    geom_tile() +
+    facet_wrap(~site) +
+    scale_fill_distiller(
+      palette = palette,
+      direction = 1,
+      na.value = "grey90",
+      name = legend_title
+    ) +
+    scale_x_continuous(
+      breaks = (
+        lubridate::yday(
+          as.Date(paste0("2023-", 1:12, "-01"))
+        ) - 1
+      ) / 5 + 1,
+      labels = month.abb,
+      expand = c(0, 0)
+    ) +
+    scale_y_discrete(expand = c(0, 0)) +
+    labs(
+      x = NULL,
+      y = "Year",
+      title = plot_title
+    ) +
+    theme_bw() +
+    theme(
+      plot.title = element_text(
+        size = 22, face = "bold"
+      ),
+      axis.title = element_text(size = 20),
+      axis.text = element_text(
+        size = 18, colour = "black"
+      ),
+      strip.text = element_text(
+        size = 10, face = "bold"
+      ),
+      legend.title = element_text(size = 16),
+      legend.text = element_text(size = 14),
+      panel.grid = element_blank(),
+      legend.position = "right"
+    )
+}
+
+# Estimated chlorophyll
+
+c3_chl_5day_heatmap <- 
+  c3_pc_chl_heatmap_function(
+    "chl_5day",
+    "Estimated chlorophyll",
+    "Chl (µg/L)",
+    "YlGn"
+  )
+
+
+# Phycocyanin fluorescence
+
+c3_pc_5day_heatmap <- 
+  c3_pc_chl_heatmap_function(
+    "pc_5day",
+    "Phycocyanin fluorescence",
+    "C3 PC",
+    "YlGnBu"
+  )
+
+
+# PC:Chl ratio
+
+c3_pc_chl_ratio_5day_heatmap <- 
+  c3_pc_chl_heatmap_function(
+    "pc_chl_ratio",
+    "Relative cyanobacterial fluorescence",
+    "PC:Chl",
+    "Purples"
+  )
+
+#Combine the three panels
+
+library(patchwork)
+
+c3_pc_chl_5day_combined_heatmap <-
+  (
+    c3_chl_5day_heatmap /
+    c3_pc_5day_heatmap /
+    c3_pc_chl_ratio_5day_heatmap
+  ) +
+  plot_annotation(
+    title = "Historical bloom dynamics",
+    subtitle = "Turner C3 five-day medians at Dunga",
+    caption = paste(
+      "Grey indicates missing data or fewer",
+      "than three matched monitoring days."
+    ),
+    theme = theme(
+      plot.title = element_text(
+        size = 26, face = "bold"
+      ),
+      plot.subtitle = element_text(size = 20),
+      plot.caption = element_text(size = 14)
+    )
+  )
+
+c3_pc_chl_5day_combined_heatmap
+
+#Save
+
+ggsave(
+  file.path(
+    plot_dir,
+    "c3_pc_chl_5day_combined_heatmap.png"
+  ),
+  c3_pc_chl_5day_combined_heatmap,
+  width = 12,
+  height = 12,
+  dpi = 300,
+  bg = "white"
+)
+
+write_csv(
+  c3_pc_chl_5day,
+  file.path(
+    mfd_dir,
+    "c3_pc_chl_5day.csv"
+  )
+)
+
+
+```
+
+
+Prepare ysi_bga
+
+```{r}
+
+ysi_bga_rfu_cruise_heatmap_data <- full_join(
+
+  ysi_chl_ratio %>%
+    ungroup() %>%
+    select(site, date, chl_ysi_calib),
+
+  pc_cruise_updated %>%
+    ungroup() %>%
+    select(site, date, pc_ysi),
+
+  by = c("site", "date"),
+  relationship = "one-to-one"
+
+) %>%
+  mutate(
+    cruise = format(date, "%m-%y")
+  ) %>%
+  filter(
+    cruise %in% c("07-24", "11-24", "04-25", "06-25")
+  ) %>%
+  mutate(
+    bga_ysi = if_else(
+      is.finite(pc_ysi) & between(pc_ysi, 0, 100),
+      pc_ysi,
+      NA_real_
+    ),
+
+    ratio_ysi = if_else(
+      chl_ysi_calib > 0 & is.finite(bga_ysi),
+      bga_ysi / chl_ysi_calib,
+      NA_real_
+    )
+  )
+
+#Check data coverage
+
+ysi_bga_rfu_cruise_heatmap_data %>%
+  group_by(cruise) %>%
+  summarise(
+    n_sites = n_distinct(site),
+    n_chl = sum(is.finite(chl_ysi_calib)),
+    n_bga = sum(is.finite(bga_ysi)),
+    n_ratio = sum(is.finite(ratio_ysi)),
+    .groups = "drop"
+  )
+
+
+
+
+```
+
+
+Plot ysi_bga
+
+```{r}
+
+library(tidyverse)
+library(patchwork)
+
+# ============================================================
+# YSI CRUISE HEATMAP: 2022–2025
+# Estimated chlorophyll, harmonized BGA and BGA:Chl
+# ============================================================
+
+
+# 1. Define cruise periods
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_levels <- c(
+  "07-22", "06-23", "07-24",
+  "11-24", "04-25", "06-25"
+)
+
+
+# 2. Join calibrated chlorophyll and raw BGA fluorescence
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_data <- full_join(
+
+  ysi_chl_ratio %>%
+    ungroup() %>%
+    transmute(
+      site = toupper(trimws(site)),
+      date = as.Date(date),
+      chl_ysi_calib
+    ),
+
+  pc_cruise_updated %>%
+    ungroup() %>%
+    transmute(
+      site = toupper(trimws(site)),
+      date = as.Date(date),
+      pc_ysi
+    ),
+
+  by = c("site", "date"),
+  relationship = "one-to-one"
+
+) %>%
+  mutate(
+    cruise = format(date, "%m-%y")
+  ) %>%
+  filter(
+    cruise %in% ysi_bga_rfu_cruise_levels,
+    !is.na(site),
+    !is.na(date)
+  ) %>%
+  mutate(
+
+    # Identify sensor
+
+    sensor = case_when(
+      cruise == "07-22" ~ "DG",
+      TRUE ~ "F"
+    ),
+
+    # Retain valid calibrated chlorophyll
+
+    chl_ysi_calib = if_else(
+      is.finite(chl_ysi_calib) & chl_ysi_calib > 0,
+      chl_ysi_calib,
+      NA_real_
+    ),
+
+    # Quality control of raw BGA fluorescence
+    # Exclude November 2024 sensor error
+
+    bga_ysi_raw = if_else(
+      is.finite(pc_ysi) &
+        between(pc_ysi, 0, 100) &
+        cruise != "11-24",
+      pc_ysi,
+      NA_real_
+    ),
+
+    # Harmonize DG BGA fluorescence to F sensor scale
+    # Previously selected zero-intercept linear model
+
+    bga_ysi = case_when(
+      sensor == "DG" ~
+        bga_ysi_raw * ysi_bga_rfu_DGtoF_final_slope,
+
+      sensor == "F" ~ bga_ysi_raw
+    ),
+
+    # Flag extrapolation beyond DG-to-F calibration range
+
+    DGtoF_extrapolated = case_when(
+
+      !is.finite(bga_ysi_raw) ~ NA,
+
+      sensor == "DG" ~
+        !between(
+          bga_ysi_raw,
+          min(
+            ysi_bga_rfu_model_data$ysi_rfu_DG,
+            na.rm = TRUE
+          ),
+          max(
+            ysi_bga_rfu_model_data$ysi_rfu_DG,
+            na.rm = TRUE
+          )
+        ),
+
+      TRUE ~ FALSE
+    ),
+
+    # Calculate harmonized BGA:Chl index
+
+    ratio_ysi = if_else(
+      is.finite(chl_ysi_calib) &
+        chl_ysi_calib > 0 &
+        is.finite(bga_ysi),
+      bga_ysi / chl_ysi_calib,
+      NA_real_
+    )
+  )
+
+
+# 3. Check actual YSI station coverage
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_coverage <-
+  ysi_bga_rfu_cruise_data %>%
+  group_by(cruise) %>%
+  summarise(
+
+    n_chl = n_distinct(
+      site[is.finite(chl_ysi_calib)]
+    ),
+
+    n_bga = n_distinct(
+      site[is.finite(bga_ysi)]
+    ),
+
+    n_ratio = n_distinct(
+      site[is.finite(ratio_ysi)]
+    ),
+
+    n_extrapolated = n_distinct(
+      site[DGtoF_extrapolated %in% TRUE]
+    ),
+
+    .groups = "drop"
+  ) %>%
+  complete(
+    cruise = ysi_bga_rfu_cruise_levels,
+    fill = list(
+      n_chl = 0,
+      n_bga = 0,
+      n_ratio = 0,
+      n_extrapolated = 0
+    )
+  ) %>%
+  mutate(
+    cruise = factor(
+      cruise,
+      levels = ysi_bga_rfu_cruise_levels
+    )
+  ) %>%
+  arrange(cruise)
+
+print(ysi_bga_rfu_cruise_coverage)
+
+
+# 4. Examine July 2022 DG-to-F harmonization
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_data %>%
+  filter(cruise == "07-22") %>%
+  select(
+    site,
+    date,
+    sensor,
+    bga_ysi_raw,
+    bga_ysi,
+    DGtoF_extrapolated,
+    chl_ysi_calib,
+    ratio_ysi
+  ) %>%
+  arrange(site) %>%
+  print(n = Inf)
+
+
+# 5. Maintain the C3 station order
+# Append additional stations with valid YSI measurements
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_site_order <- unique(
+  c(
+    as.character(c3_pc_chl_site_order),
+
+    ysi_bga_rfu_cruise_data %>%
+      filter(
+        is.finite(chl_ysi_calib) |
+          is.finite(bga_ysi)
+      ) %>%
+      distinct(site) %>%
+      arrange(site) %>%
+      pull(site)
+  )
+)
+
+
+# 6. Calculate station-level cruise medians
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_heatmap_data <-
+  ysi_bga_rfu_cruise_data %>%
+  filter(
+    site %in% ysi_bga_rfu_cruise_site_order
+  ) %>%
+  group_by(site, cruise) %>%
+  summarise(
+
+    chl_ysi_calib = median(
+      chl_ysi_calib,
+      na.rm = TRUE
+    ),
+
+    bga_ysi_raw = median(
+      bga_ysi_raw,
+      na.rm = TRUE
+    ),
+
+    bga_ysi = median(
+      bga_ysi,
+      na.rm = TRUE
+    ),
+
+    ratio_ysi = median(
+      ratio_ysi,
+      na.rm = TRUE
+    ),
+
+    DGtoF_extrapolated = if (
+      all(is.na(DGtoF_extrapolated))
+    ) {
+      NA
+    } else {
+      any(DGtoF_extrapolated, na.rm = TRUE)
+    },
+
+    .groups = "drop"
+
+  ) %>%
+  complete(
+    site = ysi_bga_rfu_cruise_site_order,
+    cruise = ysi_bga_rfu_cruise_levels
+  ) %>%
+  mutate(
+
+    site = factor(
+      site,
+      levels = ysi_bga_rfu_cruise_site_order
+    ),
+
+    cruise = factor(
+      cruise,
+      levels = ysi_bga_rfu_cruise_levels
+    )
+  )
+
+
+# 7. Heatmap plotting function
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_heatmap_function <- function(
+    variable,
+    plot_title,
+    legend_title,
+    palette
+) {
+
+  ggplot(
+    ysi_bga_rfu_cruise_heatmap_data,
+    aes(
+      x = site,
+      y = cruise,
+      fill = .data[[variable]]
+    )
+  ) +
+
+    geom_tile() +
+
+    scale_fill_distiller(
+      palette = palette,
+      direction = 1,
+      na.value = "grey90",
+      name = legend_title
+    ) +
+
+    scale_x_discrete(
+      expand = c(0, 0),
+      drop = FALSE
+    ) +
+
+    scale_y_discrete(
+      expand = c(0, 0),
+      drop = FALSE
+    ) +
+
+    labs(
+      x = NULL,
+      y = "Cruise",
+      title = plot_title
+    ) +
+
+    theme_bw() +
+
+    theme(
+
+      plot.title = element_text(
+        size = 22,
+        face = "bold"
+      ),
+
+      axis.title = element_text(
+        size = 20
+      ),
+
+      axis.text.y = element_text(
+        size = 18,
+        colour = "black"
+      ),
+
+      axis.text.x = element_text(
+        size = 10,
+        angle = 90,
+        hjust = 1,
+        vjust = 0.5,
+        colour = "black"
+      ),
+
+      legend.title = element_text(
+        size = 16
+      ),
+
+      legend.text = element_text(
+        size = 14
+      ),
+
+      panel.grid = element_blank(),
+
+      legend.position = "right"
+    )
+}
+
+
+# 8. Estimated chlorophyll heatmap
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_chl_heatmap <-
+  ysi_bga_rfu_cruise_heatmap_function(
+    variable = "chl_ysi_calib",
+    plot_title = "Estimated chlorophyll",
+    legend_title = "Chl (µg/L)",
+    palette = "YlGn"
+  )
+
+
+# 9. Harmonized BGA fluorescence heatmap
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_bga_heatmap <-
+  ysi_bga_rfu_cruise_heatmap_function(
+    variable = "bga_ysi",
+    plot_title = "YSI phycocyanin fluorescence",
+    legend_title = "BGA (F-scale RFU)",
+    palette = "YlGnBu"
+  )
+
+
+# 10. BGA:Chl index heatmap
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_ratio_heatmap <-
+  ysi_bga_rfu_cruise_heatmap_function(
+    variable = "ratio_ysi",
+    plot_title = "Relative cyanobacterial fluorescence",
+    legend_title = "BGA:Chl",
+    palette = "Purples"
+  )
+
+
+# 11. Combine the three heatmaps
+# ------------------------------------------------------------
+
+ysi_bga_rfu_cruise_combined_heatmap <-
+  (
+    ysi_bga_rfu_cruise_chl_heatmap /
+    ysi_bga_rfu_cruise_bga_heatmap /
+    ysi_bga_rfu_cruise_ratio_heatmap
+  ) +
+
+  plot_annotation(
+
+    title = "Spatial and seasonal bloom dynamics",
+
+    subtitle = "YSI sonde cruise measurements (2022–2025)",
+
+    caption = paste(
+      "Grey indicates missing or excluded measurements.",
+      "July 2022 DG fluorescence harmonized to F scale.",
+      "\nNovember 2024 BGA excluded due to sensor error."
+    ),
+
+    theme = theme(
+
+      plot.title = element_text(
+        size = 26,
+        face = "bold"
+      ),
+
+      plot.subtitle = element_text(
+        size = 20
+      ),
+
+      plot.caption = element_text(
+        size = 14
+      )
+    )
+  )
+
+
+# 12. Display combined figure
+# ------------------------------------------------------------
+
+print(ysi_bga_rfu_cruise_combined_heatmap)
+
+
+# 13. Save combined figure
+# ------------------------------------------------------------
+
+ggsave(
+  filename = file.path(
+    plot_dir,
+    "ysi_bga_rfu_cruise_combined_heatmap.png"
+  ),
+  plot = ysi_bga_rfu_cruise_combined_heatmap,
+  width = 16,
+  height = 12,
+  dpi = 300,
+  bg = "white"
+)
+
+
+# 14. Save harmonized site-date dataset
+# ------------------------------------------------------------
+
+write_csv(
+  ysi_bga_rfu_cruise_data,
+  file.path(
+    mfd_dir,
+    "ysi_bga_rfu_cruise_harmonized_data.csv"
+  )
+)
+
+
+# 15. Save heatmap dataset
+# ------------------------------------------------------------
+
+write_csv(
+  ysi_bga_rfu_cruise_heatmap_data,
+  file.path(
+    mfd_dir,
+    "ysi_bga_rfu_cruise_heatmap_data.csv"
+  )
+)
+
+
+# 16. Save coverage summary
+# ------------------------------------------------------------
+
+write_csv(
+  ysi_bga_rfu_cruise_coverage,
+  file.path(
+    mfd_dir,
+    "ysi_bga_rfu_cruise_coverage.csv"
+  )
+)
+
+
+
+
+
+```
+
+
+
+
+
+
+Prepare the C3 cruise data
+
+```{r}
+
+#Prepare the dataset
+
+c3_pc_chl_cruise_heatmap_data <- full_join(
+  c3_chl_ratio %>%
+    ungroup() %>%
+    select(site, date, chl_c3_calib),
+
+  pc_cruise_updated %>%
+    ungroup() %>%
+    select(site, date, pc_c3),
+
+  by = c("site", "date"),
+  relationship = "one-to-one"
+) %>%
+  mutate(
+    cruise = format(date, "%m-%y")
+  ) %>%
+  filter(
+    cruise %in% c("07-24", "11-24", "04-25", "06-25")
+  ) %>%
+  mutate(
+    ratio_c3 = if_else(
+      chl_c3_calib > 0 & is.finite(pc_c3),
+      pc_c3 / chl_c3_calib,
+      NA_real_
+    )
+  )
+
+#Create the three heatmaps
+
+# Establish a consistent station order
+
+c3_pc_chl_site_order <-
+  c3_pc_chl_cruise_heatmap_data %>%
+  group_by(site) %>%
+  summarise(
+    median_chl = median(chl_c3_calib, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(median_chl)) %>%
+  pull(site)
+
+
+# Prepare heatmap cells
+
+c3_pc_chl_cruise_heatmap_data <-
+  c3_pc_chl_cruise_heatmap_data %>%
+  group_by(site, cruise) %>%
+  summarise(
+    chl_c3_calib = median(chl_c3_calib, na.rm = TRUE),
+    pc_c3 = median(pc_c3, na.rm = TRUE),
+    ratio_c3 = median(ratio_c3, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  complete(
+    site,
+    cruise = c("07-24", "11-24", "04-25", "06-25")
+  ) %>%
+  mutate(
+    site = factor(site, levels = c3_pc_chl_site_order),
+    cruise = factor(
+      cruise,
+      levels = c("07-24", "11-24", "04-25", "06-25")
+    )
+  )
+
+
+# Heatmap function
+
+c3_pc_chl_heatmap_function <- function(
+    variable, plot_title, legend_title, palette
+) {
+
+  ggplot(
+    c3_pc_chl_cruise_heatmap_data,
+    aes(site, cruise, fill = .data[[variable]])
+  ) +
+    geom_tile() +
+    scale_fill_distiller(
+      palette = palette,
+      direction = 1,
+      na.value = "grey90",
+      name = legend_title
+    ) +
+    scale_x_discrete(expand = c(0, 0)) +
+    scale_y_discrete(expand = c(0, 0)) +
+    labs(
+      x = NULL,
+      y = "Cruise",
+      title = plot_title
+    ) +
+    theme_bw() +
+    theme(
+      plot.title = element_text(
+        size = 22, face = "bold"
+      ),
+      axis.title = element_text(size = 20),
+      axis.text.y = element_text(size = 18),
+      axis.text.x = element_text(
+        size = 10, angle = 90, hjust = 1
+      ),
+      legend.title = element_text(size = 16),
+      legend.text = element_text(size = 14),
+      panel.grid = element_blank()
+    )
+}
+
+
+# Chlorophyll heatmap
+
+c3_chl_cruise_heatmap <-
+  c3_pc_chl_heatmap_function(
+    "chl_c3_calib",
+    "Estimated chlorophyll",
+    "Chl (µg/L)",
+    "YlGn"
+  )
+
+
+# Phycocyanin heatmap
+
+c3_pc_cruise_heatmap <-
+  c3_pc_chl_heatmap_function(
+    "pc_c3",
+    "C3 phycocyanin fluorescence",
+    "C3 PC",
+    "YlGnBu"
+  )
+
+
+# PC:Chl heatmap
+
+c3_pc_chl_ratio_cruise_heatmap <-
+  c3_pc_chl_heatmap_function(
+    "ratio_c3",
+    "Relative cyanobacterial fluorescence",
+    "PC:Chl",
+    "Purples"
+  )
+
+
+# Combine all three
+
+c3_pc_chl_cruise_combined_heatmap <-
+  (
+    c3_chl_cruise_heatmap /
+    c3_pc_cruise_heatmap /
+    c3_pc_chl_ratio_cruise_heatmap
+  ) +
+  plot_annotation(
+    title = "Spatial and seasonal bloom dynamics",
+    subtitle = "Turner C3 cruise measurements",
+    caption = "Grey indicates missing measurements.",
+    theme = theme(
+      plot.title = element_text(
+        size = 26, face = "bold"
+      ),
+      plot.subtitle = element_text(size = 20),
+      plot.caption = element_text(size = 14)
+    )
+  )
+
+c3_pc_chl_cruise_combined_heatmap
+
+
+#save
+
+ggsave(
+  file.path(
+    plot_dir,
+    "c3_pc_chl_cruise_combined_heatmap.png"
+  ),
+  c3_pc_chl_cruise_combined_heatmap,
+  width = 16,
+  height = 10,
+  dpi = 300,
+  bg = "white"
+)
+
+
+
+```
+
 
 
 We will leave this script here and create a new one to continue this process. We will start with PC and BG genera.. then we go to Remote Sensing.
