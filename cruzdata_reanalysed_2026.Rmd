@@ -932,11 +932,8 @@ ysicrjul_24 <- crjul_24 %>%
 
 ```
 
-- 
-
-  ```         
   Frequency distribution for July 2024 cruz
-  ```
+
 
 ```{r}
 
@@ -1745,14 +1742,6 @@ ysidata_2022 <- full_join(
   mutate(
     date_time = lubridate::ymd_hms(date_time)
   )
-
-
-
-
-
-
-
-
 
 
 
@@ -22340,7 +22329,8 @@ names(cruise_ysi_median_pred)
 names(c3_cruise_predictions_long)
 
 ```
-**Prepare calibrated chlorophyll data**
+
+**Prepare calibrated chlorophyll data to make a ysi_chl_ratio and c3_chl_ratio**
 
 
 ```{r}
@@ -23092,6 +23082,8 @@ ggsave(
 ```
 
 
+
+
 PC analysis should be threshold classification: Let's proceed with threshold classification using absolute cyanobacterial cell density. Our question now is whether PC can distinguish elevated cyanobacterial abundance from low abundance, even if it cannot accurately predict the actual cell density.
 
 ```{r}
@@ -23688,5 +23680,1273 @@ ggsave(
 
 
 ```
+
+PC and cyano calibration: We will extract PC independently of chlorophyll filtering and retain both Dunga and Mfangano.
+
+  + YSI harmonisation
+  
+```{r}
+
+historical_pc_raw <- ysi_month_c %>%
+  ungroup() %>%
+  transmute(
+    site = str_to_upper(str_trim(location)),
+    datetime = date_time_parsed,
+    date = as.Date(date_time_parsed),
+    pc_rfu = bga_pc_8,
+    chl_rfu = chl_7
+  ) %>%
+  mutate(
+    site = recode(site, "DG" = "DUNGA"),
+    year = lubridate::year(date),
+    sensor = case_when(
+      site == "DUNGA" & year <= 2022 ~ "DG",
+      site == "DUNGA" & year >= 2023 ~ "F",
+      site == "MFANGANO" ~ "F",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(
+    site %in% c("DUNGA", "MFANGANO"),
+    !is.na(date),
+    is.finite(pc_rfu),
+    between(pc_rfu, 0, 100)
+  )
+
+
+
+```
+
+Examine historical PC coverage
+
+```{r}
+
+historical_pc_summary <- historical_pc_raw %>%
+  group_by(site, year, sensor) %>%
+  summarise(
+    n = n(),
+    n_days = n_distinct(date),
+    n_zeros = sum(pc_rfu == 0),
+    min_PC = min(pc_rfu),
+    median_PC = median(pc_rfu),
+    mean_PC = mean(pc_rfu),
+    max_PC = max(pc_rfu),
+    .groups = "drop"
+  )
+
+print(historical_pc_summary, n = Inf)
+
+
+
+ls(pattern = "pb_|parablock|ysi_lm|ysi_density_lm|cyano")
+
+saveRDS(
+  ysi_lm,
+  file.path(mfd_dir, "YSI_PC_biovolume_LM.rds")
+)
+
+saveRDS(
+  ysi_density_lm,
+  file.path(mfd_dir, "YSI_PC_density_LM.rds")
+)
+
+
+############################# Examine individual pc cruise readings: ysi_cruise_full
+
+ysi_pc_2022 <- ysi_cruise_full %>%
+  ungroup() %>%
+  filter(source_file %in% c("L_CMPDU", "L_CMPF")) %>%
+  mutate(
+    sensor = case_when(
+      source_file == "L_CMPDU" ~ "DG",
+      source_file == "L_CMPF" ~ "F"
+    )
+  )
+
+# Examine all 25 observations
+
+ysi_pc_2022 %>%
+  select(any_of(c(
+    "sensor",
+    "source_file",
+    "code",
+    "code_clean",
+    "date_time_parsed",
+    "bga_rfu",
+    "chl_rfu",
+    "depth"
+  ))) %>%
+  arrange(sensor, date_time_parsed) %>%
+  print(n = Inf, width = Inf)
+
+
+
+
+```
+
+Examine the cruise PC distribution
+
+```{r}
+
+ysi_pc_2022 %>%
+  group_by(sensor) %>%
+  summarise(
+    n = n(),
+    n_missing = sum(is.na(bga_rfu)),
+    n_zeros = sum(bga_rfu == 0, na.rm = TRUE),
+    min_PC = min(bga_rfu, na.rm = TRUE),
+    median_PC = median(bga_rfu, na.rm = TRUE),
+    mean_PC = mean(bga_rfu, na.rm = TRUE),
+    max_PC = max(bga_rfu, na.rm = TRUE),
+    sd_PC = sd(bga_rfu, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  print(width = Inf)
+
+
+ysi_pc_2022 %>%
+  count(code_clean, sensor) %>%
+  pivot_wider(
+    names_from = sensor,
+    values_from = n,
+    values_fill = 0
+  ) %>%
+  print(n = Inf)
+
+#Visualize the original measurements
+
+ggplot(
+  ysi_pc_2022,
+  aes(
+    x = code_clean,
+    y = bga_rfu,
+    colour = sensor
+  )
+) +
+  geom_point(
+    position = position_dodge(width = 0.4),
+    size = 3
+  ) +
+  scale_colour_manual(
+    values = c(
+      "DG" = "steelblue",
+      "F" = "firebrick"
+    )
+  ) +
+  labs(
+    x = "Station",
+    y = "PC fluorescence (RFU)",
+    colour = "YSI sensor",
+    title = "DG–F comparison of individual PC readings",
+    subtitle = "July 2022 cruise"
+  ) +
+  theme_bw(base_size = 13) +
+  theme(
+    axis.text.x = element_text(
+      angle = 90,
+      hjust = 1
+    ),
+    legend.position = "top"
+  )
+
+
+
+
+ysi_pc_2022 %>%
+  filter(code_clean == "BG13") %>%
+  select(any_of(c(
+    "sensor",
+    "source_file",
+    "date_time_parsed",
+    "bga_rfu",
+    "chl_rfu",
+    "depth",
+    "temp"
+  ))) %>%
+  arrange(date_time_parsed) %>%
+  print(n = Inf, width = Inf)
+
+```
+
+BG13 has an extra reading at 10:40 on the F-sesnor, that the DU sensor didn't record. CNL1 has a high spike on the F sensor.. but DG remains stable.. this must have been a gyre of cyano that passed the sensor.. let us create s file with paired readings...
+
+```{r}
+
+
+ysi_DG_2022 <- ysi_2022DG_b %>%
+  ungroup() %>%
+  transmute(
+    site = code,
+    date_time,
+    ysi_rfu_DG = bga_rfu_DG,
+    chl_DG = chl_rfu_DG,
+    depth_DG = depth,
+    temp_DG = temp
+  )
+
+ysi_F_2022 <- ysiF_2022_b %>%
+  ungroup() %>%
+  transmute(
+    site = code,
+    date_time,
+    ysi_rfu_F = bga_pc_9,
+    chl_F = chl_7,
+    depth_F = depth,
+    temp_F = temp
+  )
+
+ysi_rfu_paired_raw <- inner_join(
+  ysi_DG_2022,
+  ysi_F_2022,
+  by = c("site", "date_time"),
+  relationship = "one-to-one"
+) %>%
+  filter(
+    between(ysi_rfu_DG, 0, 100),
+    between(ysi_rfu_F, 0, 100)
+  ) %>%
+  mutate(
+    rfu_difference = ysi_rfu_F - ysi_rfu_DG,
+    depth_difference = abs(depth_F - depth_DG),
+    temp_difference = abs(temp_F - temp_DG)
+  )
+
+print(ysi_rfu_paired_raw, n = Inf, width = Inf)
+
+
+#sensitivity analysis with or without CNL1
+
+ysi_rfu_paired_raw <- ysi_rfu_paired_raw %>%
+  mutate(
+    potential_anomaly = site == "CNL1" &
+      near(ysi_rfu_F, 20.7)
+  )
+
+ysi_rfu_paired_filtered <- ysi_rfu_paired_raw %>%
+  filter(!potential_anomaly)
+
+#Compare correlations
+
+ysi_rfu_sensitivity <- bind_rows(
+  ysi_rfu_paired_raw %>%
+    mutate(scenario = "All observations"),
+
+  ysi_rfu_paired_filtered %>%
+    mutate(scenario = "Without CNL1 spike")
+) %>%
+  group_by(scenario) %>%
+  summarise(
+    n = n(),
+    n_sites = n_distinct(site),
+    Pearson = cor(ysi_rfu_DG, ysi_rfu_F),
+    Spearman = cor(
+      ysi_rfu_DG, ysi_rfu_F,
+      method = "spearman"
+    ),
+    mean_bias = mean(ysi_rfu_F - ysi_rfu_DG),
+    .groups = "drop"
+  )
+
+print(ysi_rfu_sensitivity)
+
+ysi_rfu_comparison_data <- bind_rows(
+  ysi_rfu_paired_raw %>%
+    mutate(scenario = "All observations (n = 12)"),
+
+  ysi_rfu_paired_filtered %>%
+    mutate(scenario = "Without CNL1 spike (n = 11)")
+)
+
+ysi_rfu_comparison_plot <- ggplot(
+  ysi_rfu_comparison_data,
+  aes(x = ysi_rfu_DG, y = ysi_rfu_F)
+) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  geom_point(aes(colour = site), size = 3) +
+  geom_smooth(
+    method = "lm",
+    colour = "black",
+    se = TRUE
+  ) +
+  facet_wrap(~scenario) +
+  labs(
+    x = "DG YSI phycocyanin (RFU)",
+    y = "F YSI phycocyanin (RFU)",
+    colour = "Station",
+    title = "Inter-sensor comparison of YSI phycocyanin",
+    subtitle = "July 2022 — individual matched readings"
+  ) +
+  theme_bw(base_size = 13) +
+  theme(legend.position = "bottom")
+
+ysi_rfu_comparison_plot
+
+
+```
+Removing that single observation reveals a strong positive linear relationship between the two sensors. However, the more moderate Spearman correlation suggests that their agreement in ranking individual readings is less consistent.
+
+The near-zero mean bias in the full dataset is actually misleading. The large positive difference at CNL1 masks the otherwise predominantly negative differences.
+
+Without that spike, DG reads higher than F in 10 of the 11 matched observations. This suggests a systematic inter-sensor difference.
+
+Fit the DG to F models without the CNL1 spike value (so n=11 inseatd of 12). Like for chl, we will do the pooled LM, Zero intercept and PAssing Bablock (robust regression)
+
+```{r}
+# =====================================================
+# YSI RFU harmonization: DG to F
+# =====================================================
+
+library(mcr)
+
+# 1. Prepare modelling dataset
+# Exclude only the anomalous CNL1 reading
+
+ysi_bga_rfu_model_data <- ysi_rfu_paired_raw %>%
+  ungroup() %>%
+  filter(!potential_anomaly)
+
+
+# 2. Fit candidate models
+# -----------------------------------------------------
+
+# Zero intercept LM
+
+ysi_bga_rfu_zero_lm <- lm(
+  ysi_rfu_F ~ 0 + ysi_rfu_DG,
+  data = ysi_bga_rfu_model_data
+)
+
+# Pooled LM
+
+ysi_bga_rfu_pooled_lm <- lm(
+  ysi_rfu_F ~ ysi_rfu_DG,
+  data = ysi_bga_rfu_model_data
+)
+
+# Passing-Bablok
+
+ysi_bga_rfu_pb <- mcreg(
+  x = ysi_bga_rfu_model_data$ysi_rfu_DG,
+  y = ysi_bga_rfu_model_data$ysi_rfu_F,
+  method.reg = "PaBa",
+  method.ci = "analytical",
+  mref.name = "DG",
+  mtest.name = "F"
+)
+
+ysi_bga_rfu_pb_coefs <- getCoefficients(ysi_bga_rfu_pb)
+
+ysi_bga_rfu_pb_intercept <- 
+  ysi_bga_rfu_pb_coefs["Intercept", "EST"]
+
+ysi_bga_rfu_pb_slope <- 
+  ysi_bga_rfu_pb_coefs["Slope", "EST"]
+
+
+# 3. Compare model coefficients
+# -----------------------------------------------------
+
+ysi_bga_rfu_coefficients <- tibble(
+  model = c(
+    "Zero_intercept",
+    "Pooled_LM",
+    "Passing_Bablok"
+  ),
+  intercept = c(
+    0,
+    coef(ysi_bga_rfu_pooled_lm)[1],
+    ysi_bga_rfu_pb_intercept
+  ),
+  slope = c(
+    coef(ysi_bga_rfu_zero_lm)[1],
+    coef(ysi_bga_rfu_pooled_lm)[2],
+    ysi_bga_rfu_pb_slope
+  )
+)
+
+print(ysi_bga_rfu_coefficients)
+
+
+# 4. Generate fitted predictions
+# -----------------------------------------------------
+
+ysi_bga_rfu_fitted <- ysi_bga_rfu_model_data %>%
+  mutate(
+    Zero_intercept = predict(ysi_bga_rfu_zero_lm),
+    Pooled_LM = predict(ysi_bga_rfu_pooled_lm),
+    Passing_Bablok = ysi_bga_rfu_pb_intercept +
+      ysi_bga_rfu_pb_slope * ysi_rfu_DG
+  ) %>%
+  pivot_longer(
+    cols = c(Zero_intercept, Pooled_LM, Passing_Bablok),
+    names_to = "model",
+    values_to = "predicted"
+  )
+
+
+# 5. Compare model performance
+# -----------------------------------------------------
+
+ysi_bga_rfu_performance <- ysi_bga_rfu_fitted %>%
+  group_by(model) %>%
+  summarise(
+    n = n(),
+    RMSE = sqrt(mean((predicted - ysi_rfu_F)^2)),
+    MAE = mean(abs(predicted - ysi_rfu_F)),
+    Bias = mean(predicted - ysi_rfu_F),
+    R2 = 1 - sum((predicted - ysi_rfu_F)^2) /
+      sum((ysi_rfu_F - mean(ysi_rfu_F))^2),
+    .groups = "drop"
+  ) %>%
+  arrange(RMSE)
+
+print(ysi_bga_rfu_performance)
+
+
+# 6. Visualize fitted relationships
+# -----------------------------------------------------
+
+ysi_bga_rfu_DGtoF_harmonization_plot <- ggplot(
+  ysi_bga_rfu_model_data,
+  aes(ysi_rfu_DG, ysi_rfu_F)
+) +
+  geom_point(aes(shape = site), size = 3) +
+  geom_abline(
+    intercept = 0, slope = 1,
+    linetype = "dashed", colour = "grey50"
+  ) +
+  geom_abline(
+    data = ysi_bga_rfu_coefficients,
+    aes(
+      intercept = intercept,
+      slope = slope,
+      colour = model
+    ),
+    linewidth = 1
+  ) +
+  scale_colour_manual(
+    values = c(
+      "Zero_intercept" = "steelblue",
+      "Pooled_LM" = "darkgreen",
+      "Passing_Bablok" = "firebrick"
+    )
+  ) +
+  coord_equal() +
+  labs(
+    x = "DG YSI BGA (RFU)",
+    y = "F YSI BGA (RFU)",
+    colour = "Model",
+    shape = "Station",
+    title = "DG–F YSI phycocyanin harmonization",
+    subtitle = "July 2022 | 11 paired readings"
+  ) +
+  theme_bw() +
+  theme(legend.position = "bottom")
+
+ysi_bga_rfu_harmonization_plot
+
+
+# 7. Save outputs
+# -----------------------------------------------------
+
+write_csv(
+  ysi_bga_rfu_coefficients,
+  file.path(mfd_dir, "ysi_bga_rfu_coefficients.csv")
+)
+
+write_csv(
+  ysi_bga_rfu_performance,
+  file.path(mfd_dir, "ysi_bga_rfu_performance.csv")
+)
+
+ggsave(
+  file.path(plot_dir, "ysi_bga_rfu_harmonization_plot.png"),
+  ysi_bga_rfu_DGtoF_harmonization_plot,
+  width = 12, height = 6, dpi = 300
+)
+
+ysi_bga_rfu_coefficients
+ysi_bga_rfu_performance
+
+```
+
+
+Leave-one-station-out cross-validation (LOSO-CV): Since we have repeated measurements within stations, we will hold out an entire station at a time, fit the three models using the remaining four stations, and predict the excluded station.
+
+```{r}
+
+# =====================================================
+# YSI BGA RFU: Leave-one-station-out CV
+# =====================================================
+
+ysi_bga_rfu_loso_predictions <- tibble()
+
+for (ysi_bga_rfu_station in unique(ysi_bga_rfu_model_data$site)) {
+
+  # 1. Training and testing datasets
+
+  ysi_bga_rfu_train <- ysi_bga_rfu_model_data %>%
+    filter(site != ysi_bga_rfu_station)
+
+  ysi_bga_rfu_test <- ysi_bga_rfu_model_data %>%
+    filter(site == ysi_bga_rfu_station)
+
+  # 2. Refit three models
+
+  ysi_bga_rfu_cv_zero <- lm(
+    ysi_rfu_F ~ 0 + ysi_rfu_DG,
+    data = ysi_bga_rfu_train
+  )
+
+  ysi_bga_rfu_cv_lm <- lm(
+    ysi_rfu_F ~ ysi_rfu_DG,
+    data = ysi_bga_rfu_train
+  )
+
+  ysi_bga_rfu_cv_pb <- mcreg(
+    x = ysi_bga_rfu_train$ysi_rfu_DG,
+    y = ysi_bga_rfu_train$ysi_rfu_F,
+    method.reg = "PaBa",
+    method.ci = "analytical"
+  )
+
+  ysi_bga_rfu_cv_coefs <- getCoefficients(
+    ysi_bga_rfu_cv_pb
+  )
+
+  # 3. Predict held-out station
+
+  ysi_bga_rfu_test <- ysi_bga_rfu_test %>%
+    mutate(
+      Zero_intercept = predict(
+        ysi_bga_rfu_cv_zero, newdata = ysi_bga_rfu_test
+      ),
+      Pooled_LM = predict(
+        ysi_bga_rfu_cv_lm, newdata = ysi_bga_rfu_test
+      ),
+      Passing_Bablok =
+        ysi_bga_rfu_cv_coefs["Intercept", "EST"] +
+        ysi_bga_rfu_cv_coefs["Slope", "EST"] * ysi_rfu_DG,
+      extrapolated =
+        ysi_rfu_DG < min(ysi_bga_rfu_train$ysi_rfu_DG) |
+        ysi_rfu_DG > max(ysi_bga_rfu_train$ysi_rfu_DG)
+    )
+
+  ysi_bga_rfu_loso_predictions <- bind_rows(
+    ysi_bga_rfu_loso_predictions,
+    ysi_bga_rfu_test
+  )
+}
+
+# 4. Convert to long format
+
+ysi_bga_rfu_loso_long <- ysi_bga_rfu_loso_predictions %>%
+  pivot_longer(
+    cols = c(Zero_intercept, Pooled_LM, Passing_Bablok),
+    names_to = "model",
+    values_to = "predicted"
+  )
+
+# 5. Overall cross-validation performance
+
+ysi_bga_rfu_loso_performance <- ysi_bga_rfu_loso_long %>%
+  group_by(model) %>%
+  summarise(
+    n = n(),
+    RMSE = sqrt(mean((predicted - ysi_rfu_F)^2)),
+    MAE = mean(abs(predicted - ysi_rfu_F)),
+    Bias = mean(predicted - ysi_rfu_F),
+    R2 = 1 - sum((predicted - ysi_rfu_F)^2) /
+      sum((ysi_rfu_F - mean(ysi_rfu_F))^2),
+    n_extrapolated = sum(extrapolated),
+    .groups = "drop"
+  ) %>%
+  arrange(RMSE)
+
+print(ysi_bga_rfu_loso_performance)
+
+# 6. Compare fitted and cross-validation performance
+
+ysi_bga_rfu_validation_comparison <- bind_rows(
+  ysi_bga_rfu_performance %>%
+    mutate(validation = "Fitted"),
+  ysi_bga_rfu_loso_performance %>%
+    mutate(validation = "LOSO_CV")
+) %>%
+  select(model, validation, n, RMSE, MAE, Bias, R2) %>%
+  arrange(model, validation)
+
+print(ysi_bga_rfu_validation_comparison)
+
+# 7. Save results
+
+write_csv(
+  ysi_bga_rfu_loso_performance,
+  file.path(mfd_dir, "ysi_bga_rfu_loso_performance.csv")
+)
+
+write_csv(
+  ysi_bga_rfu_validation_comparison,
+  file.path(mfd_dir, "ysi_bga_rfu_validation_comparison.csv")
+)
+
+
+
+```
+
+Select our final DG to F harmonization model
+
+```{r}
+
+# Final DG-to-F YSI BGA RFU harmonization model
+
+ysi_bga_rfu_DGtoF_final_model <- ysi_bga_rfu_zero_lm
+
+# Extract final slope
+
+ysi_bga_rfu_DGtoF_final_slope <- unname(
+  coef(ysi_bga_rfu_DGtoF_final_model)[1]
+)
+
+ysi_bga_rfu_DGtoF_final_slope
+
+# Save final model
+
+saveRDS(
+  ysi_bga_rfu_DGtoF_final_model,
+  file.path(mfd_dir, "ysi_bga_rfu_DGtoF_final_model.rds")
+)
+
+
+pc_model_data %>%
+  count(cruise)
+
+pc_density_model_data %>%
+  count(cruise)
+
+```
+
+**Historical harmonization and predictions**
+- Harmonize Dunga's DG readings (2019–2022) to the F scale.
+- Retain Dunga's F readings (2023 onward) and all Mfangano readings unchanged.
+- Calculate daily median fluorescence.
+- Predict cyanobacterial biovolume and cell density.
+- Flag extrapolation at both the sensor harmonization and biological calibration stages.
+- **We are using the zer intercept final model**
+```{r}
+
+# =====================================================
+# Historical YSI BGA RFU and cyanobacterial predictions
+# Dunga and Mfangano
+# =====================================================
+
+# 1. Extract and harmonize historical fluorescence
+
+ysi_bga_rfu_historical <- ysi_month_c %>%
+  ungroup() %>%
+  transmute(
+    site = toupper(trimws(location)),
+    date_time = date_time_parsed,
+    date = as.Date(date_time_parsed),
+    year = lubridate::year(date),
+    ysi_bga_rfu_raw = bga_pc_9
+  ) %>%
+  mutate(site = recode(site, "DG" = "DUNGA")) %>%
+  filter(
+    site %in% c("DUNGA", "MFANGANO"),
+    !is.na(date),
+    between(ysi_bga_rfu_raw, 0, 100)
+  ) %>%
+  mutate(
+    sensor = case_when(
+      site == "DUNGA" & year <= 2022 ~ "DG",
+      TRUE ~ "F"
+    ),
+
+    ysi_bga_rfu_F = case_when(
+      sensor == "DG" ~ ysi_bga_rfu_raw *
+        ysi_bga_rfu_DGtoF_final_slope,
+      sensor == "F" ~ ysi_bga_rfu_raw
+    ),
+
+    DGtoF_extrapolated = sensor == "DG" &
+      !between(
+        ysi_bga_rfu_raw,
+        min(ysi_bga_rfu_model_data$ysi_rfu_DG),
+        max(ysi_bga_rfu_model_data$ysi_rfu_DG)
+      )
+  )
+
+
+# 2. Calculate daily medians
+
+ysi_bga_rfu_historical_daily <- ysi_bga_rfu_historical %>%
+  group_by(site, date, year, sensor) %>%
+  summarise(
+    n_readings = n(),
+    ysi_bga_rfu_raw_median = median(ysi_bga_rfu_raw),
+    ysi_bga_rfu_F_median = median(ysi_bga_rfu_F),
+    pct_DGtoF_extrapolated = 100 * mean(DGtoF_extrapolated),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    log_ysi = log10(ysi_bga_rfu_F_median + 1)
+  )
+
+
+# 3. Extract biological calibration ranges
+
+ysi_bga_rfu_biov_range <- range(
+  model.frame(ysi_lm)$log_ysi
+)
+
+ysi_bga_rfu_density_range <- range(
+  model.frame(ysi_density_lm)$log_ysi
+)
+
+
+# 4. Back-transformation bias correction
+
+ysi_bga_rfu_biov_bcf <- exp(
+  sigma(ysi_lm)^2 * log(10)^2 / 2
+)
+
+ysi_bga_rfu_density_bcf <- exp(
+  sigma(ysi_density_lm)^2 * log(10)^2 / 2
+)
+
+
+# 5. Predict historical cyanobacterial abundance
+
+ysi_bga_rfu_historical_predictions <-
+  ysi_bga_rfu_historical_daily %>%
+  mutate(
+    pred_cyano_biovolume = pmax(
+      0,
+      10^predict(
+        ysi_lm,
+        newdata = ysi_bga_rfu_historical_daily
+      ) * ysi_bga_rfu_biov_bcf - 1
+    ),
+
+    pred_cyano_density = pmax(
+      0,
+      10^predict(
+        ysi_density_lm,
+        newdata = ysi_bga_rfu_historical_daily
+      ) * ysi_bga_rfu_density_bcf - 1
+    ),
+
+    biov_extrapolated = !between(
+      log_ysi,
+      ysi_bga_rfu_biov_range[1],
+      ysi_bga_rfu_biov_range[2]
+    ),
+
+    density_extrapolated = !between(
+      log_ysi,
+      ysi_bga_rfu_density_range[1],
+      ysi_bga_rfu_density_range[2]
+    )
+  )
+
+
+# 6. Save daily historical predictions
+
+write_csv(
+  ysi_bga_rfu_historical_predictions,
+  file.path(mfd_dir, "ysi_bga_rfu_historical_predictions.csv")
+)
+
+
+```
+
+Assess historical prediction coverage
+
+```{r}
+
+ysi_bga_rfu_historical_summary <-
+  ysi_bga_rfu_historical_predictions %>%
+  group_by(site, year, sensor) %>%
+  summarise(
+    n_days = n(),
+    median_RFU = median(ysi_bga_rfu_F_median),
+    max_RFU = max(ysi_bga_rfu_F_median),
+    median_biov = median(pred_cyano_biovolume),
+    median_density = median(pred_cyano_density),
+    pct_DGtoF_extrapolated = weighted.mean(
+      pct_DGtoF_extrapolated, n_readings
+    ),
+    pct_biov_extrapolated = 100 * mean(biov_extrapolated),
+    pct_density_extrapolated = 100 * mean(density_extrapolated),
+    .groups = "drop"
+  )
+
+print(ysi_bga_rfu_historical_summary, n = Inf, width = Inf)
+
+
+
+10^ysi_bga_rfu_biov_range - 1
+
+10^ysi_bga_rfu_density_range - 1
+
+```
+
+**Visualize historical dynamics**
+
+We'll use three rows (fluorescence, predicted biovolume and predicted density) and two columns (Dunga and Mfangano), with consistent y-axis scales between sites for each variable.
+
+```{r}
+
+# Historical YSI BGA RFU and cyanobacterial predictions
+
+ysi_bga_rfu_historical_long <- 
+  ysi_bga_rfu_historical_predictions %>%
+  select(
+    site, date,
+    ysi_bga_rfu_F_median,
+    pred_cyano_biovolume,
+    pred_cyano_density
+  ) %>%
+  pivot_longer(
+    cols = -c(site, date),
+    names_to = "metric",
+    values_to = "value"
+  ) %>%
+  mutate(
+    metric = factor(
+      metric,
+      levels = c(
+        "ysi_bga_rfu_F_median",
+        "pred_cyano_biovolume",
+        "pred_cyano_density"
+      ),
+      labels = c(
+        "YSI BGA (RFU)",
+        "Cyano biovolume (mm³/L)",
+        "Cyano density (cells/mL)"
+      )
+    )
+  )
+
+ysi_bga_rfu_historical_plot <- 
+  ysi_bga_rfu_historical_plot +
+  theme(
+    plot.title = element_text(size = 26, face = "bold"),
+    plot.subtitle = element_text(size = 20),
+    axis.title = element_text(size = 22, face = "bold"),
+    axis.text.x = element_text(size = 18, colour = "black"),
+    axis.text.y = element_text(size = 18, colour = "black"),
+    strip.text = element_text(size = 10, face = "bold"),
+    legend.text = element_text(size = 18),
+    legend.title = element_text(size = 18),
+    legend.key.size = unit(0.8, "cm"),
+    panel.spacing = unit(1, "cm"),
+    panel.grid.minor = element_blank()
+  )
+
+ysi_bga_rfu_historical_plot
+
+
+
+#improve plot
+
+ysi_bga_rfu_historical_plot <-
+  ysi_bga_rfu_historical_plot +
+  expand_limits(y = 0) +
+  labs(
+    title = "Historical cyanobacterial dynamics",
+    subtitle = "Daily median fluorescence and model-estimated abundance"
+  )
+
+ysi_bga_rfu_historical_plot
+
+
+ggsave(
+  file.path(plot_dir, "ysi_bga_rfu_historical_fluorescence.png"),
+  ysi_bga_rfu_historical_plot,
+  width = 13,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+
+```
+
+- Dunga: Generally low fluorescence during 2020–2021, followed by higher background fluorescence and intermittent peaks from 2022 onward.
+- Mfangano: Relatively elevated fluorescence during 2020–2021, with a particularly pronounced event toward the end of 2021, followed by much lower fluorescence in 2022.
+- Spatial contrast: Interestingly, Mfangano experienced higher fluorescence than Dunga during much of their overlapping monitoring period in 2020–2021.
+- Bloom dynamics: Both locations exhibit periods of elevated fluorescence interspersed with relatively low background conditions.
+
+
+Join the historical datasets to compare pc flourescence and chl:
+We previously used monthly_ysi_data_filtered for our daily median chlorophyll predictions, with Pooled_LM as the selected model.
+
+```{r}
+
+# Combine historical chlorophyll and phycocyanin
+
+
+# Extract unique daily chlorophyll predictions
+
+ysi_bga_rfu_chl_daily <- monthly_ysi_data_filtered %>%
+  ungroup() %>%
+  transmute(
+    site = toupper(trimws(sample_id)),
+    date = as.Date(date),
+    chl_ug_l = Pooled_LM
+  ) %>%
+  mutate(site = recode(site, "DG" = "DUNGA")) %>%
+  filter(
+    site %in% c("DUNGA", "MFANGANO"),
+    !is.na(date),
+    is.finite(chl_ug_l)
+  ) %>%
+  distinct(site, date, chl_ug_l)
+
+# Confirm one prediction per site per day
+
+ysi_bga_rfu_chl_daily %>%
+  count(site, date) %>%
+  filter(n > 1)
+
+
+
+## Join daily chlorophyll and phycocyanin
+
+ysi_bga_rfu_chl_historical <- ysi_bga_rfu_chl_daily %>%
+  inner_join(
+    ysi_bga_rfu_historical_predictions %>%
+      select(
+        site, date, sensor,
+        ysi_bga_rfu_F_median,
+        pct_DGtoF_extrapolated,
+        pred_cyano_biovolume,
+        pred_cyano_density,
+        biov_extrapolated,
+        density_extrapolated
+      ),
+    by = c("site", "date"),
+    relationship = "one-to-one"
+  )
+
+# Check matched monitoring days
+
+ysi_bga_rfu_chl_historical %>%
+  count(site, year = lubridate::year(date))
+
+
+#Plot
+
+ysi_bga_rfu_chl_historical_long <-
+  ysi_bga_rfu_chl_historical %>%
+  select(site, date, chl_ug_l, ysi_bga_rfu_F_median) %>%
+  pivot_longer(
+    cols = -c(site, date),
+    names_to = "metric",
+    values_to = "value"
+  ) %>%
+  mutate(
+    metric = factor(
+      metric,
+      levels = c("chl_ug_l", "ysi_bga_rfu_F_median"),
+      labels = c(
+        "Estimated Chl (µg/L)",
+        "YSI BGA (RFU)"
+      )
+    )
+  )
+
+ysi_bga_rfu_chl_historical_plot <- ggplot(
+  ysi_bga_rfu_chl_historical_long,
+  aes(date, value, colour = metric)
+) +
+  geom_point(size = 1.2, alpha = 0.8) +
+  facet_grid(metric ~ site, scales = "free_y") +
+  scale_colour_manual(
+    values = c(
+      "Estimated Chl (µg/L)" = "darkgreen",
+      "YSI BGA (RFU)" = "steelblue"
+    )
+  ) +
+  scale_x_date(
+    date_breaks = "1 year",
+    date_labels = "%Y"
+  ) +
+  expand_limits(y = 0) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "Historical chlorophyll and phycocyanin dynamics",
+    subtitle = "Matched daily observations"
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(size = 26, face = "bold"),
+    plot.subtitle = element_text(size = 20),
+    axis.text = element_text(size = 18, colour = "black"),
+    strip.text = element_text(size = 10, face = "bold"),
+    legend.position = "none",
+    panel.spacing = unit(0.6, "cm"),
+    panel.grid.minor = element_blank()
+  )
+
+ysi_bga_rfu_chl_historical_plot
+
+ggsave(
+  file.path(plot_dir, "ysi_bga_rfu_chl_historical_plot.png"),
+  ysi_bga_rfu_chl_historical_plot,
+  width = 13,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+
+
+
+
+```
+
+Overlay chlorophyll and phycocyanin
+
+```{r}
+
+# Combine all daily observations, including unmatched dates
+
+ysi_bga_rfu_chl_full <- full_join(
+  ysi_bga_rfu_chl_daily,
+  ysi_bga_rfu_historical_predictions %>%
+    select(site, date, ysi_bga_rfu_F_median),
+  by = c("site", "date"),
+  relationship = "one-to-one"
+)
+
+# Common scaling factor for secondary axis
+
+ysi_bga_rfu_chl_scale <- 
+  max(ysi_bga_rfu_chl_full$chl_ug_l, na.rm = TRUE) /
+  max(ysi_bga_rfu_chl_full$ysi_bga_rfu_F_median, na.rm = TRUE)
+
+# Overlay both variables
+
+ysi_bga_rfu_chl_overlay_plot <- ggplot(
+  ysi_bga_rfu_chl_full,
+  aes(x = date)
+) +
+  geom_point(
+    aes(y = chl_ug_l, colour = "Chlorophyll"),
+    size = 1.3, alpha = 0.7, na.rm = TRUE
+  ) +
+  geom_point(
+    aes(
+      y = ysi_bga_rfu_F_median * ysi_bga_rfu_chl_scale,
+      colour = "Phycocyanin"
+    ),
+    size = 1.3, alpha = 0.7, na.rm = TRUE
+  ) +
+  facet_wrap(~site, ncol = 1) +
+  scale_y_continuous(
+    name = "Estimated chlorophyll (µg/L)",
+    sec.axis = sec_axis(
+      ~ . / ysi_bga_rfu_chl_scale,
+      name = "Phycocyanin (RFU)"
+    )
+  ) +
+  scale_colour_manual(
+    values = c(
+      "Chlorophyll" = "darkgreen",
+      "Phycocyanin" = "steelblue"
+    )
+  ) +
+  scale_x_date(
+    date_breaks = "1 year",
+    date_labels = "%Y"
+  ) +
+  expand_limits(y = 0) +
+  labs(x = NULL, colour = NULL) +
+  theme_bw() +
+  theme(
+    axis.title.y.left = element_text(
+      size = 20, colour = "darkgreen"
+    ),
+    axis.title.y.right = element_text(
+      size = 20, colour = "steelblue"
+    ),
+    axis.text = element_text(size = 18),
+    strip.text = element_text(size = 10, face = "bold"),
+    legend.text = element_text(size = 18),
+    legend.position = "top",
+    panel.grid.minor = element_blank()
+  )
+
+ysi_bga_rfu_chl_overlay_plot
+
+ggsave(
+  file.path(plot_dir, "chl_overlayed_on_ysi_bga_rfu_historical_plot.png"),
+  ysi_bga_rfu_chl_historical_plot,
+  width = 13,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+  
+
+```
+
+
+Direct relationship between chlorophyll and phycocyanin
+
+```{r}
+
+ysi_bga_rfu_chl_scatter_plot <- 
+  ysi_bga_rfu_chl_historical %>%
+  mutate(year = factor(lubridate::year(date))) %>%
+  ggplot(aes(chl_ug_l, ysi_bga_rfu_F_median)) +
+  geom_point(
+    aes(colour = year),
+    size = 2, alpha = 0.65
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    colour = "black",
+    se = TRUE
+  ) +
+  facet_wrap(~site, ncol = 2) +
+  scale_colour_viridis_d(option = "turbo") +
+  expand_limits(x = 0, y = 0) +
+  labs(
+    x = "Estimated chlorophyll (µg/L)",
+    y = "Phycocyanin (RFU)",
+    colour = "Year"
+  ) +
+  theme_bw() +
+  theme(
+    axis.title = element_text(size = 20),
+    axis.text = element_text(size = 18),
+    strip.text = element_text(size = 14, face = "bold"),
+    legend.text = element_text(size = 16),
+    legend.title = element_text(size = 18),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+ysi_bga_rfu_chl_scatter_plot
+
+ggsave(
+  file.path(plot_dir, "historical_rship_btn_chl_bga_plot.png"),
+  ysi_bga_rfu_chl_scatter_plot,
+  width = 13,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+
+```
+
+Calculate 5 day medians
+
+```{r}
+
+ysi_bga_rfu_chl_5day <-
+  ysi_bga_rfu_chl_historical %>%
+  ungroup() %>%
+  mutate(
+    year = lubridate::year(date),
+    doy = lubridate::yday(date),
+    period_5day = (doy - 1) %/% 5 + 1,
+    period_start = as.Date(paste0(year, "-01-01")) +
+      (period_5day - 1) * 5
+  ) %>%
+  group_by(site, year, period_5day, period_start) %>%
+  summarise(
+    n_days = n_distinct(date),
+    chl_5day = median(chl_ug_l),
+    bga_5day = median(ysi_bga_rfu_F_median),
+    pct_sensor_extrapolated = 100 * mean(
+      pct_DGtoF_extrapolated > 0
+    ),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    sufficient_coverage = n_days >= 3,
+    month = factor(
+      lubridate::month(period_start),
+      levels = 1:12,
+      labels = month.abb
+    )
+  )
+
+ysi_bga_rfu_chl_5day %>%
+  count(site, sufficient_coverage)
+
+```
+
+Plot the five-day relationship
+
+```{r}
+
+ysi_bga_rfu_chl_5day_plot <-
+  ysi_bga_rfu_chl_5day %>%
+  filter(sufficient_coverage) %>%
+  ggplot(aes(chl_5day, bga_5day)) +
+  geom_point(
+    aes(colour = month),
+    size = 3, alpha = 0.8
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    colour = "black",
+    se = FALSE
+  ) +
+  facet_wrap(~site, ncol = 2) +
+  scale_colour_viridis_d(option = "turbo") +
+  expand_limits(x = 0, y = 0) +
+  labs(
+    x = "5-day median chlorophyll (µg/L)",
+    y = "5-day median BGA (RFU)",
+    colour = "Month",
+    title = "Chlorophyll–phycocyanin relationship"
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(size = 26, face = "bold"),
+    axis.title = element_text(size = 22),
+    axis.text = element_text(size = 18),
+    strip.text = element_text(size = 10, face = "bold"),
+    legend.title = element_text(size = 18),
+    legend.text = element_text(size = 16),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  ) +
+  guides(colour = guide_legend(nrow = 2))
+
+ysi_bga_rfu_chl_5day_plot
+
+
+ggsave(
+  file.path(plot_dir, "historical_ysi_bga_rfu_chl_5day_plot.png"),
+  ysi_bga_rfu_chl_5day_plot,
+  width = 13,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+
+
+```
+
+
 
 We will leave this script here and create a new one to continue this process. We will start with PC and BG genera.. then we go to Remote Sensing.
